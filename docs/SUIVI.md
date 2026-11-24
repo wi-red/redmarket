@@ -1,10 +1,9 @@
 # Suivi du projet RedMarket
 
-Dernière mise à jour : 2026-11-24.
+Dernière mise à jour : 2026-11-25.
 
 ## Reprise rapide
-- Phase en cours : **Phase 0**. Rédaction terminée ; audit securite fait (docs/securite/audit-phase-0.md, 0 critique, 3 hautes, 18 moyennes, 7 basses) ; les 28 points ont été intégrés aux documents ; contre-vérification faite (26 corrigés, 2 partiels, 8 nouveaux points N-01 à N-08 dont 1 haut), tous corrigés dans les documents sauf les permissions de l'assistant de code de N-08 (votre décision) ; vérification finale faite (aucun critique ni haut ouvert). **Phase 0 validée par l'utilisateur le 2026-11-24 et commitée.**
-- Reste ouvert : tâche 0.6 (permissions de l'assistant de code du projet, N-08), à régler avant que les teammates manipulent un `.env` ou accèdent au web.
+- Phase en cours : **Phase 0**. Rédaction terminée ; audit securite fait (docs/securite/audit-phase-0.md, 0 critique, 3 hautes, 18 moyennes, 7 basses) ; les 28 points ont été intégrés aux documents ; contre-vérification faite (26 corrigés, 2 partiels, 8 nouveaux points N-01 à N-08 dont 1 haut), tous corrigés (permissions de l'assistant de code de N-08 écrites par l'utilisateur, commit a96e938) ; vérification finale faite (aucun critique ni haut ouvert). **Phase 0 validée par l'utilisateur le 2026-11-24 et commitée.**
 - Prochaine action (nouvelle session) : lancer la Phase 1, étape 1 (tâche 1.1, teammate `infra`).
 - Prérequis machine avant la Phase 1 : installer `docker` (avec le plugin compose) et `gitleaks` (absents localement). pnpm 12.23.0 et Node 26.13.1 sont installés.
 - Réglages GitHub à faire par vous quand le dépôt sera créé : protection de branche sur `main`, secret scanning avec push protection, Dependabot activé.
@@ -160,9 +159,7 @@ Critères de fin Phase 5 :
 - **5.4** : sortie du LLM affichée en texte uniquement ; fournisseur ajouté à `/confidentialite`.
 
 ### En cours
-| # | Tâche | Qui |
-|---|---|---|
-| 0.6 | Permissions de l'assistant de code du projet proposées par l'audit (N-08) : refus de lecture de `.env*` et la configuration locale de l'assistant, accès web limité au teammate scraping en 2.1, refus de `git push`. À l'état actuel, la configuration de l'assistant ne contient aucune permission (seulement une option expérimentale) | vous |
+Aucune tâche en cours.
 
 ### Fait
 | # | Tâche | Qui | Date |
@@ -172,3 +169,4 @@ Critères de fin Phase 5 :
 | 0.3 | Audit securite Phase 0 (docs/securite/audit-phase-0.md) et intégration des 28 correctifs dans les documents | securite + chef de projet | 2026-11-24 |
 | 0.4 | Contre-vérification securite (8 nouveaux points N-01 à N-08), corrections et vérification finale | securite + chef de projet | 2026-11-24 |
 | 0.5 | Relecture des documents et validation de la Phase 0 | vous | 2026-11-24 |
+| 0.6 | Permissions de l'assistant de code du projet (N-08) dans la configuration de l'assistant : deny (lecture de `.env`, `.env.local`, la configuration locale de l'assistant, `~/.ssh/**` ; `git push`) et ask (WebFetch, WebSearch) | vous | 2026-11-25 |
