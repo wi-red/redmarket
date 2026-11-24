@@ -11,7 +11,7 @@ Monorepo TypeScript pour garder un seul langage :
 - API : NestJS ou routes API Next.js, à arbitrer
 - Workers de scraping : Node.js + Playwright/Crawlee + BullMQ + Redis
 - Base de données : PostgreSQL + Drizzle ou Prisma
-- Auth : Auth.js (email/mot de passe + OAuth Google et Discord)
+- Auth : Better Auth (email/mot de passe + OAuth Google et Discord), à la place d'Auth.js (décision Phase 0, voir docs/ARCHITECTURE.md)
 - IA : API LLM avec sorties structurées JSON
 - Notifications : Resend (email) + Web Push
 - Environnement local : Docker Compose (PostgreSQL, Redis)
