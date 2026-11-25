@@ -1,5 +1,5 @@
-/.github/ @OWNER_A_REMPLACER
-/.githooks/ @OWNER_A_REMPLACER
-/infra/ @OWNER_A_REMPLACER
-/pnpm-workspace.yaml @OWNER_A_REMPLACER
-/pnpm-lock.yaml @OWNER_A_REMPLACER
+/.github/ @wi-red
+/.githooks/ @wi-red
+/infra/ @wi-red
+/pnpm-workspace.yaml @wi-red
+/pnpm-lock.yaml @wi-red

@@ -223,7 +223,7 @@ services:
     pull_policy: never
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?}
+      APP_DOMAIN: ${APP_DOMAIN:-}
       WEB_UPSTREAM: 172.29.10.11:3000
     ports:
       - "0.0.0.0:80:80"
