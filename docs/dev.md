@@ -50,7 +50,7 @@ Ne pas utiliser `Read(./.env.*)` : un `deny` l'emporte sur un `allow` et bloquer
 Ces règles ne couvrent pas une lecture par une commande Bash : activer le sandbox Bash de l'assistant de code avec une restriction de lecture sur ces chemins si la version le permet.
 
 ## Créer `.env`
-`node infra/scripts/init-env.mjs .env` crée `.env` depuis `.env.example` avec des valeurs de dev aléatoires (`node:crypto`, droits 600) et refuse d'écraser un fichier existant ; sans fichier cible, il refuse de s'exécuter (aucun secret n'est jamais affiché). OAuth, VAPID, `SMTP_USER`/`SMTP_PASSWORD` et `APP_DOMAIN` restent vides. La CI l'utilise pour un `.env` éphémère. `pnpm infra:up` démarre seulement PostgreSQL, les deux Redis et Mailpit.
+Il n'y a pas de script pnpm pour cela : lancer directement `node infra/scripts/init-env.mjs .env`, qui crée `.env` depuis `.env.example` avec des valeurs de dev aléatoires (`node:crypto`, droits 600) et refuse d'écraser un fichier existant ; sans fichier cible, il refuse de s'exécuter (aucun secret n'est jamais affiché). OAuth, VAPID, `SMTP_USER`/`SMTP_PASSWORD` et `APP_DOMAIN` restent vides. La CI l'utilise pour un `.env` éphémère. `pnpm infra:up` démarre seulement PostgreSQL, les deux Redis et Mailpit.
 
 ## Arrêter et réinitialiser
 - `pnpm dev:down` arrête la stack sans supprimer les volumes.
