@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #09090b;
+  color: #e4e4e7;
+}
+
+a {
+  color: #fca5a5;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration: underline;
+}

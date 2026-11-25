@@ -68,7 +68,7 @@ En cas de doute sur cette clé : supprimer la CA de confiance (`sudo trust ancho
 
 ## Tests e2e
 - `pnpm test:e2e` construit les images et lance `infra/compose.yaml` + `infra/compose.e2e.yaml`.
-- En Docker rootless, RootlessKit masque l'IP source des connexions qui passent par un port publié. Playwright et les clients de test tournent donc dans des conteneurs sur le réseau `edge`, à IP fixes (IPv4 et IPv6 ULA), sans passer par le port publié.
+- En Docker rootless, RootlessKit masque l'IP source des connexions qui passent par un port publié. Playwright et les clients de test tournent donc dans des conteneurs sur le réseau `e2e-clients` (où seul Caddy les rejoint), à IP fixes (IPv4 et IPv6 ULA), sans passer par le port publié.
 - Le port `127.0.0.1:8444` sert uniquement aux essais manuels depuis l'hôte. Les tests de rate limiting faits depuis l'hôte n'ont pas de valeur.
 - Le conteneur Playwright reçoit seulement le `root.crt` de la CA e2e, en lecture seule, jamais la clé. `ignoreHTTPSErrors` n'est jamais utilisé.
 - La CI GitHub Actions (Docker rootful) fait référence pour les tests de la chaîne d'IP.
