@@ -3,6 +3,14 @@
 Dernière mise à jour : 2026-11-25.
 
 ## Reprise rapide
+- **Pause du 2026-11-25 (reprise prévue à 17h10).** Règle : quand l'utilisateur envoie STOP, tout est mis en pause (teammates arrêtés au point stable, aucune commande lancée) jusqu'à ce qu'il relance.
+- État à la pause : 1.1, 1.4, 1.5 faites ; 1.2, 1.3, 1.6 commitées avec des points restants ; 1.7 en cours. Seule la stack de dev (`redmarket` : postgres, redis, redis-ratelimit, mailpit) tourne ; le projet `redmarket-e2e` est supprimé. Les trois teammates sont à l'arrêt.
+- Travail de 1.7 **non commité et non vérifié par le chef de projet** :
+  - back : `/api/_e2e/echo` (GET et POST, seulement si `E2E_DIAGNOSTICS=1`, champs `ip`, `clientIp`, `xForwardedFor`, `xRmClientIp`, `origin`, `secFetchSite`, `trustProxy`) et `RATE_LIMIT_API_MAX` (`apps/api/src/app.ts`, `apps/api/src/modules/e2e/`, tests, `packages/shared/src/env.ts` et son test). 138 tests api verts d'après back.
+  - front : `apps/web/Dockerfile` (image construite et contrôlée puis supprimée), `/healthz`, `next.config.ts` (`output: "standalone"`), `proxy.ts` et son test.
+  - infra : `tests/e2e/` (config Playwright, tests ip-chain, rate-limit, csrf, isolation ; `auth-flow` non écrit), `infra/scripts/e2e.mjs`, `infra/compose.e2e.yaml`, `infra/scripts/check-compose.mjs`, `.github/workflows/ci.yml` (job e2e), `package.json`, `pnpm-lock.yaml` (`@playwright/test` 1.65.1).
+  - chef de projet : `docs/dependances.md` (`@playwright/test`).
+- À faire en premier à la reprise : infra ajoute `RATE_LIMIT_API_MAX=` et `E2E_DIAGNOSTICS=` à `.env.example` (sinon le test `.env.example` de shared échoue) ; infra aligne `tests/e2e/lib/echo.ts` sur les noms de champs de back (`xForwardedFor`, `xRmClientIp`) ; infra écrit `auth-flow` avec les informations de back (cookie `__Secure-better-auth.session_token`, lien `${APP_URL}/verification?token=`, corps d'auth, seuils) ; puis e2e réel ; puis vérification et commits par tâche.
 - Phase en cours : **Phase 1** (démarrée le 2026-11-25, tâche 1.1 faite ; étape 2 en cours : 1.2/1.3 infra, 1.4/1.5 back, 1.6 front). Phase 0 : Rédaction terminée ; audit securite fait (docs/securite/audit-phase-0.md, 0 critique, 3 hautes, 18 moyennes, 7 basses) ; les 28 points ont été intégrés aux documents ; contre-vérification faite (26 corrigés, 2 partiels, 8 nouveaux points N-01 à N-08 dont 1 haut), tous corrigés (permissions de l'assistant de code de N-08 écrites par l'utilisateur, commit a96e938) ; vérification finale faite (aucun critique ni haut ouvert). **Phase 0 validée par l'utilisateur le 2026-11-24 et commitée.**
 - Changement de conception du 2026-11-25 (dev en Docker rootless, Caddy de dev sur l'hôte, e2e avec clients en conteneurs) : fait et commité (tâche 0.7, revue docs/securite/revue-dev-rootless.md, 0 critique, haute R-01 appliquée par l'utilisateur dans la configuration de l'assistant, commit cc4aa0a). Sandbox Bash non activé : risque résiduel au §8.4 d'ARCHITECTURE.md, tâche 1.9.
 - **Arrêt de session (quota) le 2026-11-25.** État exact :
@@ -185,6 +193,7 @@ Critères de fin Phase 5 :
 ### En cours
 | # | Tâche | Qui |
 |---|---|---|
+| 1.7 | Tests e2e Playwright (démarrée le 2026-11-25 ; back ajoute `/api/_e2e/echo` et `RATE_LIMIT_API_MAX`, front écrira `apps/web/Dockerfile`) | infra (Sonnet) |
 | 1.2 | Compose, Caddy, Postgres, Redis, `pnpm dev` : commité, vérifié sur conteneurs réels avec un faux `web` ; restent les contrôles avec les vraies apps (Fastify injoignable depuis l'hôte et `e2e-clients`, `pnpm dev` complet) | infra (Sonnet) |
 | 1.3 | gitleaks (hook actif), CI (5 jobs), Dependabot, CODEOWNERS : commité ; actionlint et zizmor sans erreur, audit bloquant démontré ; restent : correction semgrep dans `apps/api` (back), login GitHub pour CODEOWNERS (utilisateur), première exécution sur GitHub | infra (Sonnet) |
 | 1.6 | `apps/web` : code commité (lint, typecheck, 23 tests, build OK) ; restent les vérifications avec l'API et Caddy (parcours réels, CSRF à travers la rewrite, en-têtes `/api/*` et page 500, rendu navigateur avec la CSP de prod, `style-src` à nonce) et les mentions légales (informations à fournir par l'utilisateur) | front (Sonnet) |
