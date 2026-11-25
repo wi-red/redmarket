@@ -3,7 +3,8 @@
 Règles :
 - Pas de nouvelle dépendance sans raison notée ici.
 - Versions verrouillées par `pnpm-lock.yaml`, installation `--frozen-lockfile` en CI.
-- `minimumReleaseAge: 1440` (minutes) minimum dans `pnpm-workspace.yaml`.
+- `minimumReleaseAge: 1440` (minutes) dans `pnpm-workspace.yaml`, `cooldown` de 3 jours pour Dependabot (décision du 2026-11-25, malgré les 7 jours recommandés par semgrep et zizmor, dont les règles sont exclues ou configurées en conséquence).
+- `minimumReleaseAgeExclude` est réservé aux correctifs de sécurité urgents : chaque entrée (paquet et version exacte) est justifiée ici (avis de sécurité, date, raison de l'urgence) et retirée dès que la version a plus de 24 h. Liste actuelle : aucune.
 - Les scripts de build (postinstall, install) sont bloqués par défaut. Un paquet n'entre dans `onlyBuiltDependencies` qu'avec une justification dans le tableau ci-dessous.
 - `allowBuilds: { esbuild: false }` : refus explicite du `postinstall` d'esbuild (dépendance de drizzle-kit et de vitest), qui ne fait que valider le binaire déjà fourni par le paquet optionnel `@esbuild/<plateforme>`. Avec `strictDepBuilds`, pnpm 12 exige qu'un script de build soit autorisé ou refusé explicitement ; `ignoredBuiltDependencies` n'est pas pris en compte par pnpm 12.23.0.
 - `allowBuilds: { msgpackr-extract: false }` : dépendance optionnelle de bullmq (via msgpackr) dont le script `install` choisit un binaire natif précompilé ; refusé, msgpackr utilise alors son implémentation JavaScript (plus lente, suffisante pour nos volumes de files).

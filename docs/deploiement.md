@@ -67,3 +67,4 @@ Cible : un VPS Linux avec Docker Compose. À valider point par point avant chaqu
 - [ ] Filtre de log Caddy qui retire `token` des query strings.
 - [ ] Logs sans secrets ni données personnelles brutes.
 - [ ] Pages `/confidentialite` et `/mentions-legales` en ligne et à jour de la liste des sous-traitants.
+- [ ] **Bloquant** : hébergeur renseigné dans `/mentions-legales` (nom, adresse, téléphone), et statut à revoir si le site génère des revenus (affiliation). L'éditeur publie à titre non professionnel et reste anonyme (LCEN art. 1-1, II) ; ses coordonnées sont communiquées à l'hébergeur.

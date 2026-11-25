@@ -58,6 +58,10 @@ Dernière mise à jour : 2026-11-25.
 | 2026-11-25 | pnpm : `allowBuilds: { esbuild: false }` (refus explicite ; `ignoredBuiltDependencies` n'est pas pris en compte par pnpm 12) et `verifyDepsBeforeRun: false` (pas d'installation implicite avant `pnpm run`/`exec`) |
 | 2026-11-25 | Pwned Passwords : vérification écrite dans l'API (le plugin `haveIBeenPwned` renvoie 500 si le service est injoignable) ; URL fixe, préfixe de 5 caractères, `Add-Padding`, sans redirection, 3 s max, réponse bornée, échec ouvert journalisé. Exception temporaire à « toute requête tierce passe par `packages/net` » : migration en 2.3. Erreurs de `/api/auth/*` au format Better Auth `{code,message}`, routes propres en `{error:{code,message}}` |
 | 2026-11-25 | Semgrep : règles `dependabot-missing-cooldown` (7 j) et `pnpm-minimum-release-age` (10080) exclues, nos valeurs restent 3 jours et 1440 minutes (CONVENTIONS.md) ; zizmor configuré à 3 jours. `blockExoticSubdeps: true`, `allowBuilds: { msgpackr-extract: false }` |
+| 2026-11-25 | Délais : 3 jours pour Dependabot, 1440 minutes pour pnpm ; `minimumReleaseAgeExclude` seulement pour un correctif de sécurité urgent, justifié dans docs/dependances.md |
+| 2026-11-25 | Mentions légales : édition à titre non professionnel, éditeur anonyme (LCEN art. 1-1, II), identité de l'hébergeur seule (hébergeur à choisir) ; case bloquante dans docs/deploiement.md |
+| 2026-11-25 | `init-env.mjs` refuse de s'exécuter sans fichier cible (jamais de secrets sur la sortie standard) ; volumes de test d'infra supprimés avec l'accord de l'utilisateur |
+| 2026-11-25 | Au plus 2 teammates actifs en même temps (quota) |
 | 2026-11-25 | `trustProxy` = IP exactes de `web` et `caddy` (dev : `127.0.0.1`), jamais un sous-réseau ; clé privée de la CA locale de Caddy ajoutée au modèle de menaces |
 
 ## Roadmap
