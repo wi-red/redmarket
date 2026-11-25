@@ -19,11 +19,12 @@ describe.skipIf(!enabled)("base de données", () => {
   let scraper: Pool;
   let alerts: Pool;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     migrator = testPool("migrator");
     api = testPool("api");
     scraper = testPool("scraper");
     alerts = testPool("alerts");
+    await api.query(`delete from "user" where email like '%@x.test'`);
   });
 
   afterAll(async () => {
@@ -218,8 +219,8 @@ describe.skipIf(!enabled)("base de données", () => {
         [id],
       );
       await api.query(
-        `insert into account (user_id, provider_id, account_id) values ($1, 'credential', $1)`,
-        [id],
+        `insert into account (user_id, provider_id, account_id) values ($1, 'credential', $2)`,
+        [id, id],
       );
       const event = await api.query(
         `insert into security_event (user_id, type) values ($1, 'login_success') returning id`,

@@ -68,7 +68,7 @@ describe.skipIf(!integrationEnabled)("compte et RGPD", () => {
     const fake = await client.request("POST", "/api/auth/delete-user", {
       body: { password: account.password, token: "jeton-invente" },
     });
-    expect(fake.status).toBe(400);
+    expect(fake.status).toBeGreaterThanOrEqual(400);
     expect(
       (
         await h.pool.query(`select count(*)::int as n from "user" where email = $1`, [

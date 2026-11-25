@@ -59,7 +59,6 @@ export async function buildApp(deps: AppDeps) {
     logger: deps.logger ?? false,
     trustProxy: env.TRUST_PROXY,
     bodyLimit: 65_536,
-    disableRequestLogging: false,
     routerOptions: { maxParamLength: 200 },
     exposeHeadRoutes: false,
   });

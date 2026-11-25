@@ -7,6 +7,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { and, eq, ne } from "drizzle-orm";
+
 import type { Redis } from "ioredis";
 import { hmacHex, normalizeEmail } from "../lib/hmac.ts";
 import { clearLoginFailures, isAccountLocked, recordLoginFailure } from "./lockout.ts";
@@ -43,6 +44,40 @@ export type AuthDeps = {
   log: { warn: (message: string) => void; error: (message: string) => void };
   fetchImpl?: typeof fetch;
 };
+
+const REDIRECT_PARAMS = [
+  "callbackURL",
+  "newUserCallbackURL",
+  "errorCallbackURL",
+  "redirectTo",
+] as const;
+
+function hasForbiddenChar(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f || char === "\\") {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isSafeRedirect(value: unknown, appOrigin: string): boolean {
+  if (value === undefined || value === null || value === "") {
+    return true;
+  }
+  if (typeof value !== "string" || value.length > 2048 || hasForbiddenChar(value)) {
+    return false;
+  }
+  if (value.startsWith("/")) {
+    return !value.startsWith("//");
+  }
+  try {
+    return new URL(value).origin === appOrigin;
+  } catch {
+    return false;
+  }
+}
 
 export function sanitizeProfileName(raw: unknown): string {
   const cleaned = String(raw ?? "")
@@ -294,15 +329,24 @@ export function createAuth(deps: AuthDeps) {
       },
       account: {
         create: {
-          before: async (target, ctx) => {
+          before: async (target) => {
             const data = { ...target, accessToken: null, refreshToken: null, idToken: null };
-            if (target.providerId !== "credential" && ctx) {
-              const owner = await ctx.context.internalAdapter.findUserById(target.userId);
-              const accounts = await ctx.context.internalAdapter.findAccounts(target.userId);
-              const credential = accounts.find((item) => item.providerId === "credential");
+            if (target.providerId !== "credential") {
+              const owner = (
+                await db.select().from(user).where(eq(user.id, target.userId)).limit(1)
+              )[0];
+              const credential = (
+                await db
+                  .select({ id: account.id })
+                  .from(account)
+                  .where(
+                    and(eq(account.userId, target.userId), eq(account.providerId, "credential")),
+                  )
+                  .limit(1)
+              )[0];
               if (owner && !owner.emailVerified && credential) {
                 await db.delete(account).where(eq(account.id, credential.id));
-                await ctx.context.internalAdapter.deleteUserSessions(target.userId);
+                await db.delete(session).where(eq(session.userId, target.userId));
                 await recordEvent({ type: "session_revoked", userId: target.userId });
               }
             }
@@ -334,6 +378,16 @@ export function createAuth(deps: AuthDeps) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         const body = (ctx.body ?? {}) as Record<string, unknown>;
+        const query = (ctx.query ?? {}) as Record<string, unknown>;
+
+        for (const name of REDIRECT_PARAMS) {
+          if (!isSafeRedirect(body[name], origin) || !isSafeRedirect(query[name], origin)) {
+            throw APIError.from("FORBIDDEN", {
+              code: "INVALID_REDIRECT_URL",
+              message: "Invalid redirect URL",
+            });
+          }
+        }
 
         if (ctx.path === "/sign-up/email") {
           if (displayNameSchema.safeParse(body.name).success === false) {

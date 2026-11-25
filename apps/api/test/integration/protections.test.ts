@@ -423,13 +423,19 @@ describe.skipIf(!integrationEnabled)("protections HTTP", () => {
       expect(JSON.stringify(h.mailsTo(account.email))).not.toContain("Zébulon");
     });
 
-    it("ignore une image fournie à l'inscription", async () => {
-      const email = uniqueEmail();
-      await h.client().request("POST", "/api/auth/sign-up/email", {
-        body: { email, password: STRONG_PASSWORD, name: "Alice", image: "https://evil.test/x.png" },
-      });
-      const row = await h.pool.query(`select image from "user" where email = $1`, [email]);
-      expect(row.rows[0].image).toBeNull();
+    it("refuse une image fournie à l'inscription, que l'email existe ou non", async () => {
+      const existing = await h.registerVerified();
+      for (const email of [uniqueEmail(), existing.email]) {
+        const reply = await h.client().request("POST", "/api/auth/sign-up/email", {
+          body: {
+            email,
+            password: STRONG_PASSWORD,
+            name: "Alice",
+            image: "https://evil.test/x.png",
+          },
+        });
+        expect(reply.status).toBe(400);
+      }
     });
   });
 });
