@@ -322,7 +322,7 @@ Les rapports HWiNFO, CPU-Z et Speccy sont parsés en mémoire et jamais stockés
 ### Redis
 - `redis` (files et compteurs par cible) : mot de passe, ACL par service (`api`, `api-jobs`, `scraper`, `alerts`) avec `-@dangerous` (pas de `FLUSHALL`, `CONFIG`, `MODULE`, `DEBUG`), `maxmemory` explicite, `noeviction`, supervision de la mémoire.
 - `redis-ratelimit` (compteurs par IP uniquement) : mot de passe, ACL, `maxmemory 64mb`, `allkeys-lru`. Utilisé seulement par l'API.
-- ACL par motif de clés : `api` et `api-jobs` sur `rm:q:notify.email:*`, `rm:q:maintenance:*`, `rm:t:*` ; `scraper` sur `rm:q:scrape.merchant:*`, `rm:q:scrape.deals:*`, `rm:q:price.changed:*`, `rm:q:deal.created:*` ; `alerts` sur `rm:q:price.changed:*`, `rm:q:deal.created:*`, `rm:q:notify.email:*`, `rm:q:notify.push:*`. Utilisateur `default` désactivé, `CONFIG` interdit (`INFO` autorisé pour BullMQ).
+- ACL par motif de clés : `api` sur `rm:q:notify.email:*` (publication) et `rm:acct:*` (verrouillage par compte) ; `api-jobs` sur `rm:q:notify.email:*`, `rm:q:maintenance:*` et `rm:mail:*` (quotas par destinataire) ; `scraper` sur `rm:q:scrape.merchant:*`, `rm:q:scrape.deals:*`, `rm:q:price.changed:*`, `rm:q:deal.created:*` ; `alerts` sur `rm:q:price.changed:*`, `rm:q:deal.created:*`, `rm:q:notify.email:*`, `rm:q:notify.push:*`. Commandes `+@all -@dangerous` plus `INFO` et `CLIENT SETNAME`/`SETINFO` (scripts Lua `EVAL`/`EVALSHA` permis, limités aux clés autorisées), `resetchannels` ; utilisateur `default` désactivé, `CONFIG`, `FLUSHALL`, `KEYS`, `MODULE` interdits.
 
 ### Dev
 - `pnpm dev` lance `docker compose -f infra/compose.yaml -f infra/compose.dev.yaml up -d --wait` puis `turbo dev` (web, api, api-jobs, scraper, alerts en hot reload sur l'hôte).
