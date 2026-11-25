@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 import { STATIC_SECURITY_HEADERS } from "./src/lib/csp";
 import { loadEnv } from "./src/lib/env";
@@ -9,6 +10,8 @@ const toHeaders = (headers: Record<string, string>) =>
   Object.entries(headers).map(([key, value]) => ({ key, value }));
 
 const config: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   poweredByHeader: false,
   agentRules: false,
   reactStrictMode: true,

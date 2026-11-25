@@ -32,6 +32,7 @@ describe("middleware", () => {
     for (const path of ["/api/me", "/api/auth/sign-in/email"]) {
       expect(unstable_doesProxyMatch({ config, url: path })).toBe(false);
     }
+    expect(unstable_doesProxyMatch({ config, url: "/healthz" })).toBe(false);
     expect(unstable_doesProxyMatch({ config, url: "/connexion" })).toBe(true);
   });
 
