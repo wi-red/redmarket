@@ -19,11 +19,14 @@ x-e2e-client: &e2e-client
   user: "1001:1001"
   command: ["sleep", "infinity"]
   shm_size: 1gb
+  working_dir: /work/tests/e2e
   environment:
     NODE_EXTRA_CA_CERTS: /ca/root.crt
     HOME: /home/pwuser
   volumes:
     - e2e_ca_public:/ca:ro
+    - ../tests/e2e:/work/tests/e2e:ro
+    - ../node_modules:/work/node_modules:ro
   tmpfs:
     - /tmp
     - /home/pwuser:mode=0700,uid=1001,gid=1001
@@ -38,9 +41,12 @@ services:
     environment:
       APP_URL: https://redmarket.test:8444
       BETTER_AUTH_SECRET: ${E2E_BETTER_AUTH_SECRET:?}
+      E2E_DIAGNOSTICS: "1"
+      RATE_LIMIT_API_MAX: "20"
 
   api-jobs:
     environment:
+      NODE_ENV: development
       APP_URL: https://redmarket.test:8444
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
@@ -109,6 +115,10 @@ services:
 
   playwright:
     <<: *e2e-client
+    environment:
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      HOME: /home/pwuser
+      MP_UI_AUTH: ${MP_UI_AUTH:?}
     networks:
       e2e-clients:
         ipv4_address: 172.29.11.20
@@ -118,6 +128,7 @@ services:
 
   client-a:
     <<: *e2e-client
+    command: ["node", "/work/tests/e2e/agent.mjs"]
     networks:
       e2e-clients:
         ipv4_address: 172.29.11.21
@@ -127,6 +138,7 @@ services:
 
   client-b:
     <<: *e2e-client
+    command: ["node", "/work/tests/e2e/agent.mjs"]
     networks:
       e2e-clients:
         ipv4_address: 172.29.11.22
@@ -136,6 +148,7 @@ services:
 
   client-c:
     <<: *e2e-client
+    command: ["node", "/work/tests/e2e/agent.mjs"]
     networks:
       e2e-clients:
         ipv4_address: 172.29.11.23
@@ -145,6 +158,7 @@ services:
 
   client-d:
     <<: *e2e-client
+    command: ["node", "/work/tests/e2e/agent.mjs"]
     networks:
       e2e-clients:
         ipv4_address: 172.29.11.24

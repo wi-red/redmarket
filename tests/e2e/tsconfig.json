@@ -1,0 +1,5 @@
+{
+  "extends": "@redmarket/config/tsconfig.node.json",
+  "include": ["*.ts", "tests", "lib"],
+  "compilerOptions": { "allowImportingTsExtensions": true }
+}

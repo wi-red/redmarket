@@ -42,4 +42,5 @@ Règles :
 | Plugin `haveIBeenPwned` de Better Auth | Non utilisé : vérification écrite dans l'API (le plugin renvoie 500 si le service est injoignable) | — |
 | `drizzle-orm` 0.45.4, `pg` 8.23.1 (db) | ORM et pilote PostgreSQL (peers de l'adapter Drizzle de Better Auth) | — |
 | `drizzle-kit` 0.31.11, `@types/pg` 8.23.1 (db, dev) | Génération des migrations SQL ; esbuild refusé au build (son postinstall ne fait que valider le binaire) | Migrations écrites à la main |
+| `@playwright/test` 1.65.1 (e2e, dev) | Tests de bout en bout à travers Caddy, Next et Fastify ; version alignée sur l'image `mcr.microsoft.com/playwright:v1.65.1-noble` épinglée par digest (navigateurs fournis par l'image, aucun téléchargement ni script de build) | Cypress |
 | `typescript` 7.0.2 (dev) | Typage, compilateur natif TS 7. Pas de script de build. Compatibilité avec Next.js à vérifier en 1.6 (si Next exige l'API JS de TS 6, épingler `typescript` 6.x dans `apps/web` uniquement et le noter ici) | — |

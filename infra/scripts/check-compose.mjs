@@ -168,6 +168,15 @@ if (prod) {
   );
 }
 
+if (prod) {
+  for (const [name, service] of Object.entries(prod.services)) {
+    check(
+      !("E2E_DIAGNOSTICS" in (service.environment ?? {})),
+      `compose.yaml : ${name} ne doit jamais définir E2E_DIAGNOSTICS`,
+    );
+  }
+}
+
 const dev = loadConfig("compose.yaml", "compose.dev.yaml");
 if (dev) {
   for (const [name, service] of publishedPorts(dev).filter(([name]) =>
@@ -202,6 +211,10 @@ if (e2e) {
     "e2e : seul caddy publie, sur 127.0.0.1:8444",
   );
   checkTrustProxy(e2e, "e2e");
+  check(
+    e2e.services.api.environment?.E2E_DIAGNOSTICS === "1",
+    "e2e : E2E_DIAGNOSTICS=1 attendu sur api",
+  );
   const mailpit = e2e.services.mailpit;
   check(
     mailpit && networkNames(mailpit).sort().join(",") === "data,e2e-clients",

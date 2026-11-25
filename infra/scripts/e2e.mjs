@@ -1,0 +1,49 @@
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const project = "redmarket-e2e";
+const base = [
+  "compose",
+  "-p",
+  project,
+  "--env-file",
+  ".env",
+  "-f",
+  "infra/compose.yaml",
+  "-f",
+  "infra/compose.e2e.yaml",
+];
+
+const docker = (args, options = {}) =>
+  spawnSync("docker", [...base, ...args], { cwd: root, stdio: "inherit", ...options });
+
+if (!existsSync(path.join(root, ".env"))) {
+  console.error("test:e2e : fichier .env absent");
+  process.exit(1);
+}
+
+let code = 1;
+try {
+  if (docker(["build"]).status !== 0) throw new Error("build");
+  if (docker(["up", "-d", "--wait"]).status !== 0) throw new Error("up");
+  const run = docker([
+    "exec",
+    "-T",
+    "-w",
+    "/work/tests/e2e",
+    "playwright",
+    "node",
+    "node_modules/@playwright/test/cli.js",
+    "test",
+    ...process.argv.slice(2),
+  ]);
+  code = run.status ?? 1;
+} catch (error) {
+  console.error(`test:e2e : échec (${error.message})`);
+} finally {
+  docker(["down", "-v", "--remove-orphans"]);
+}
+process.exit(code);

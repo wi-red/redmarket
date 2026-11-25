@@ -13,7 +13,7 @@
     "format": "biome format --write .",
     "typecheck": "TURBO_TELEMETRY_DISABLED=1 NEXT_TELEMETRY_DISABLED=1 turbo run typecheck",
     "test": "TURBO_TELEMETRY_DISABLED=1 NEXT_TELEMETRY_DISABLED=1 turbo run test",
-    "test:e2e": "echo 'test:e2e : disponible en tache 1.7' >&2 && exit 1",
+    "test:e2e": "node infra/scripts/e2e.mjs",
     "dev:down": "node infra/scripts/dev-down.mjs",
     "check:compose": "node infra/scripts/check-compose.mjs",
     "infra:up": "node infra/scripts/infra-up.mjs",
