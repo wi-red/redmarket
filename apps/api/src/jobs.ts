@@ -11,6 +11,7 @@ import { createTransport } from "nodemailer";
 import { createEmailConsumer } from "./jobs/email-consumer.ts";
 import { createMailLimiter } from "./jobs/mail-limits.ts";
 import { createMaintenance, MAINTENANCE_SCHEDULE } from "./jobs/maintenance.ts";
+import { smtpTransportOptions } from "./jobs/smtp.ts";
 import { createRedis } from "./lib/redis.ts";
 
 const HEARTBEAT_FILE = "/tmp/heartbeat";
@@ -30,19 +31,7 @@ async function main() {
   );
   const connection = redisConnection(env.REDIS_URL, "api-jobs", env.REDIS_API_JOBS_PASSWORD);
 
-  const transport = createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_PORT === 465,
-    requireTLS: env.NODE_ENV === "production",
-    auth:
-      env.SMTP_USER && env.SMTP_PASSWORD
-        ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD }
-        : undefined,
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
+  const transport = createTransport(smtpTransportOptions(env));
 
   const consume = createEmailConsumer({
     limiter: createMailLimiter(countersRedis, env.EMAIL_HMAC_KEY),

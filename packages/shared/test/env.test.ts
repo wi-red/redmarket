@@ -5,6 +5,7 @@ import {
   allEnvKeys,
   apiEnvSchema,
   apiJobsEnvSchema,
+  isTestHostname,
   loadEnv,
   parseRedisUrl,
   trustProxySchema,
@@ -160,6 +161,53 @@ describe("apiJobsEnvSchema", () => {
     expect(env.SMTP_PORT).toBe(1025);
     expect(env.SMTP_USER).toBeUndefined();
   });
+
+  const jobs = {
+    NODE_ENV: "development",
+    APP_URL: "https://redmarket.test:8443",
+    DATABASE_URL_API: valid.DATABASE_URL_API,
+    REDIS_URL: valid.REDIS_URL,
+    REDIS_API_JOBS_PASSWORD: "x",
+    EMAIL_HMAC_KEY: valid.EMAIL_HMAC_KEY,
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "1025",
+    MAIL_FROM: "noreply@redmarket.test",
+  };
+
+  it("SMTP_REQUIRE_TLS : défaut true en production, false en développement", () => {
+    const prod = { ...jobs, NODE_ENV: "production", APP_URL: "https://redmarket.com" };
+    expect(loadEnv(apiJobsEnvSchema, prod).SMTP_REQUIRE_TLS).toBe(true);
+    expect(loadEnv(apiJobsEnvSchema, { ...prod, SMTP_REQUIRE_TLS: "" }).SMTP_REQUIRE_TLS).toBe(
+      true,
+    );
+    expect(loadEnv(apiJobsEnvSchema, jobs).SMTP_REQUIRE_TLS).toBe(false);
+  });
+
+  it("SMTP_REQUIRE_TLS=false : accepté seulement si le nom d'hôte de APP_URL finit par .test", () => {
+    const off = { ...jobs, NODE_ENV: "production", SMTP_REQUIRE_TLS: "false" };
+    expect(
+      loadEnv(apiJobsEnvSchema, { ...off, APP_URL: "https://redmarket.test:8444" })
+        .SMTP_REQUIRE_TLS,
+    ).toBe(false);
+    expect(() =>
+      loadEnv(apiJobsEnvSchema, { ...off, APP_URL: "https://redmarket.com/?x=.test" }),
+    ).toThrow(/APP_URL/);
+    for (const appUrl of ["https://redmarket.com", "https://redmarket.test.evil.com"]) {
+      expect(() => loadEnv(apiJobsEnvSchema, { ...off, APP_URL: appUrl })).toThrow(
+        /SMTP_REQUIRE_TLS/,
+      );
+    }
+  });
+
+  it("SMTP_REQUIRE_TLS=true : accepté partout, autres valeurs refusées", () => {
+    for (const appUrl of ["https://redmarket.com", "https://redmarket.test:8444"]) {
+      expect(
+        loadEnv(apiJobsEnvSchema, { ...jobs, APP_URL: appUrl, SMTP_REQUIRE_TLS: "true" })
+          .SMTP_REQUIRE_TLS,
+      ).toBe(true);
+    }
+    expect(() => loadEnv(apiJobsEnvSchema, { ...jobs, SMTP_REQUIRE_TLS: "1" })).toThrow();
+  });
 });
 
 describe("parseRedisUrl", () => {
@@ -240,6 +288,7 @@ describe("variables e2e et limite globale", () => {
       "https://redmarket.test.evil.com",
       "https://localhost:8443",
       "https://example.com/?x=.test",
+      "https://redmarket.com/?x=.test",
     ]) {
       expect(() => loadEnv(apiEnvSchema, { ...on, APP_URL: appUrl })).toThrow(/E2E_DIAGNOSTICS/);
     }
@@ -251,6 +300,24 @@ describe("variables e2e et limite globale", () => {
         loadEnv(apiEnvSchema, { ...valid, ...extra, APP_URL: "https://redmarket.fr" })
           .E2E_DIAGNOSTICS,
       ).toBe(false);
+    }
+  });
+});
+
+describe("isTestHostname", () => {
+  it("se fonde uniquement sur le nom d'hôte analysé", () => {
+    for (const url of ["https://redmarket.test:8444", "https://REDMARKET.TEST"]) {
+      expect(isTestHostname(url)).toBe(true);
+    }
+    for (const url of [
+      "https://redmarket.com/?x=.test",
+      "https://redmarket.com/#.test",
+      "https://redmarket.com/a.test",
+      "https://user.test@redmarket.com",
+      "https://redmarket.test.evil.com",
+      "pas une url",
+    ]) {
+      expect(isTestHostname(url)).toBe(false);
     }
   });
 });

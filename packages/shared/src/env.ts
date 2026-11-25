@@ -94,7 +94,7 @@ function productionGuards(env: { NODE_ENV: string; TRUST_PROXY?: string[] }, ctx
   }
 }
 
-function isTestHostname(appUrl: string) {
+export function isTestHostname(appUrl: string) {
   try {
     return new URL(appUrl).hostname.toLowerCase().endsWith(".test");
   } catch {
@@ -148,7 +148,7 @@ export const apiEnvSchema = z
     }
   });
 
-export const apiJobsEnvSchema = z.object({
+const apiJobsObject = z.object({
   ...base,
   DATABASE_URL_API: databaseUrl("api"),
   REDIS_URL: redisUrl,
@@ -159,7 +159,26 @@ export const apiJobsEnvSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASSWORD: optionalString,
   MAIL_FROM: z.email(),
+  SMTP_REQUIRE_TLS: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
 });
+
+export const apiJobsEnvSchema = apiJobsObject
+  .transform((env) => ({
+    ...env,
+    SMTP_REQUIRE_TLS: env.SMTP_REQUIRE_TLS
+      ? env.SMTP_REQUIRE_TLS === "true"
+      : env.NODE_ENV === "production",
+  }))
+  .superRefine((env, ctx) => {
+    if (!env.SMTP_REQUIRE_TLS && !isTestHostname(env.APP_URL)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SMTP_REQUIRE_TLS"],
+        message:
+          "SMTP_REQUIRE_TLS=false refusé : le nom d'hôte de APP_URL doit se terminer par .test",
+      });
+    }
+  });
 
 export const scraperEnvSchema = z.object({
   NODE_ENV: nodeEnv,
@@ -193,7 +212,8 @@ export const envSchemas = {
 };
 
 export function schemaKeys(schema: z.ZodType): string[] {
-  const shape = (schema as unknown as { shape?: Record<string, unknown> }).shape;
+  const source = (schema as unknown as { in?: z.ZodType }).in ?? schema;
+  const shape = (source as unknown as { shape?: Record<string, unknown> }).shape;
   return shape ? Object.keys(shape) : [];
 }
 
