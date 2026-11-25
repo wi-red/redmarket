@@ -17,6 +17,9 @@ Cible : un VPS Linux avec Docker Compose. À valider point par point avant chaqu
 - [ ] `redis-ratelimit` : mot de passe, ACL, `maxmemory 64mb`, `allkeys-lru`.
 - [ ] PostgreSQL : rôles `redmarket_api`, `redmarket_scraper`, `redmarket_alerts` (aucun DDL, aucun superuser), migrations par `redmarket_migrator` uniquement.
 - [ ] IPv6 : si Docker ou l'hôte a IPv6, règles ip6tables vérifiées et aucun service exposé en IPv6 hors Caddy.
+- [ ] Si l'hôte a IPv6 et un enregistrement AAAA : `edge` en `enable_ipv6` avec `ip6tables` actif (DNAT qui conserve l'IP source) et `"userland-proxy": false` dans `daemon.json`. Sinon : publication explicite en IPv4 seulement (`0.0.0.0:80:80`, `0.0.0.0:443:443`) et aucun AAAA. Sans cela, `docker-proxy` relaie les clients IPv6 avec l'IP de la passerelle et tous partagent un compteur de rate limiting.
+- [ ] Test avant mise en ligne depuis une IPv6 externe : `request.ip` égal à cette IPv6 normalisée, jamais l'IP de la passerelle Docker.
+- [ ] Aucun Mailpit ni `tls internal`, `local_certs` ou `admin` actif dans la configuration de prod (script `infra/scripts/`).
 - [ ] `docker compose config` contrôlé par le script `infra/scripts/` (aussi exécuté en CI).
 
 ## Conteneurs
@@ -41,6 +44,7 @@ Cible : un VPS Linux avec Docker Compose. À valider point par point avant chaqu
 
 ## Serveur
 - [ ] SSH par clé uniquement (`PasswordAuthentication no`), `PermitRootLogin no`, utilisateur dédié avec sudo.
+- [ ] Docker en mode rootful (classique) sur le VPS, Caddy en conteneur sur 80/443. L'utilisateur de déploiement n'est **pas** dans le groupe `docker` (équivalent root sans mot de passe) : toutes les commandes Docker passent par `sudo`, avec mot de passe (pas de `NOPASSWD`), journalisé (journald ou `Defaults logfile`). Socket `/var/run/docker.sock` en `root:root 660`, groupe `docker` vide (`getent group docker`).
 - [ ] Pare-feu (ufw ou nftables) limité à 80, 443 et SSH, en IPv4 et IPv6.
 - [ ] Mises à jour de sécurité automatiques (unattended-upgrades ou équivalent).
 - [ ] Protection anti-bruteforce SSH (fail2ban ou CrowdSec).

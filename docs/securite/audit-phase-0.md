@@ -514,7 +514,7 @@ Verdict de l'auditeur : Phase 0 non validable tant que N-01 est ouvert ; validab
 | N-02 | Corrigé dans ARCHITECTURE.md §5.7, §7, §8.4 ; CONVENTIONS.md ; SUIVI.md critère 1.5 |
 | N-03 | Corrigé dans ARCHITECTURE.md §5.3 ; CONVENTIONS.md « Emails » ; SUIVI.md tâche 3.2, critère 1.5 |
 | N-04 | Corrigé dans ARCHITECTURE.md §6 `order_match` ; SUIVI.md critère 3.1 |
-| N-05 | Corrigé dans ARCHITECTURE.md §5.6, §7 Dev ; CONVENTIONS.md ; SUIVI.md critère 1.2 |
+| N-05 | Corrigé dans ARCHITECTURE.md §5.6, §7 Dev ; CONVENTIONS.md ; SUIVI.md critère 1.2. **Remplacé le 2026-11-25** (Docker rootless) : voir docs/securite/revue-dev-rootless.md |
 | N-06 | Corrigé dans ARCHITECTURE.md §8.3, SUIVI.md critère 2.7, tableau P0-24 et texte de P0-24 de ce rapport |
 | N-07 | Corrigé dans ARCHITECTURE.md §6 « Rôles PostgreSQL » ; SUIVI.md critère 3.1 |
 | N-08 | Partie documentaire corrigée dans ARCHITECTURE.md §8.3, CONVENTIONS.md « Agents de développement », SUIVI.md critère 2.1. Permissions de l'assistant de code : en attente de décision de l'utilisateur (SUIVI.md tâche 0.6). Constat : aucun fichier `.env` n'existe actuellement dans le dépôt local |
