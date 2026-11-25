@@ -200,3 +200,57 @@ describe(".env.example", () => {
     expect(keys).toEqual([...allEnvKeys(), ...INFRA_ONLY_KEYS].sort());
   });
 });
+
+describe("variables e2e et limite globale", () => {
+  it("RATE_LIMIT_API_MAX : défaut 300, bornes 5 à 1000", () => {
+    expect(loadEnv(apiEnvSchema, valid).RATE_LIMIT_API_MAX).toBe(300);
+    expect(loadEnv(apiEnvSchema, { ...valid, RATE_LIMIT_API_MAX: "20" }).RATE_LIMIT_API_MAX).toBe(
+      20,
+    );
+    expect(loadEnv(apiEnvSchema, { ...valid, RATE_LIMIT_API_MAX: "" }).RATE_LIMIT_API_MAX).toBe(
+      300,
+    );
+    for (const value of ["4", "1001", "abc", "1.5"]) {
+      expect(() => loadEnv(apiEnvSchema, { ...valid, RATE_LIMIT_API_MAX: value })).toThrow();
+    }
+  });
+
+  it("E2E_DIAGNOSTICS : désactivé par défaut, 0 ou 1 seulement", () => {
+    expect(loadEnv(apiEnvSchema, valid).E2E_DIAGNOSTICS).toBe(false);
+    expect(loadEnv(apiEnvSchema, { ...valid, E2E_DIAGNOSTICS: "" }).E2E_DIAGNOSTICS).toBe(false);
+    expect(loadEnv(apiEnvSchema, { ...valid, E2E_DIAGNOSTICS: "1" }).E2E_DIAGNOSTICS).toBe(true);
+    expect(() => loadEnv(apiEnvSchema, { ...valid, E2E_DIAGNOSTICS: "true" })).toThrow();
+  });
+
+  it("E2E_DIAGNOSTICS=1 : seulement si le nom d'hôte de APP_URL se termine par .test", () => {
+    const on = { ...valid, E2E_DIAGNOSTICS: "1" };
+    expect(
+      loadEnv(apiEnvSchema, {
+        ...on,
+        NODE_ENV: "production",
+        TRUST_PROXY: "172.20.0.2",
+        APP_URL: "https://redmarket.test:8444",
+      }).E2E_DIAGNOSTICS,
+    ).toBe(true);
+    expect(
+      loadEnv(apiEnvSchema, { ...on, APP_URL: "https://REDMARKET.TEST:8444" }).E2E_DIAGNOSTICS,
+    ).toBe(true);
+    for (const appUrl of [
+      "https://redmarket.fr",
+      "https://redmarket.test.evil.com",
+      "https://localhost:8443",
+      "https://example.com/?x=.test",
+    ]) {
+      expect(() => loadEnv(apiEnvSchema, { ...on, APP_URL: appUrl })).toThrow(/E2E_DIAGNOSTICS/);
+    }
+  });
+
+  it("E2E_DIAGNOSTICS absent, vide ou 0 : accepté avec un domaine réel", () => {
+    for (const extra of [{}, { E2E_DIAGNOSTICS: "" }, { E2E_DIAGNOSTICS: "0" }]) {
+      expect(
+        loadEnv(apiEnvSchema, { ...valid, ...extra, APP_URL: "https://redmarket.fr" })
+          .E2E_DIAGNOSTICS,
+      ).toBe(false);
+    }
+  });
+});

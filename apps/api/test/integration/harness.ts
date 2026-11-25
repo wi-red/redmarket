@@ -112,9 +112,10 @@ export async function createHarness(
     pwnedDown?: boolean;
     sendMail?: (job: EmailJob) => Promise<void>;
     appRateLimit?: { max?: number; windowMs?: number };
+    envOverrides?: Record<string, string>;
   } = {},
 ) {
-  const env = envForTests();
+  const env = envForTests(options.envOverrides);
   const { db, pool, close } = createDbFromUrl(env.DATABASE_URL_API, { max: 5 });
   const countersRedis = createRedis(env.REDIS_URL, "api", env.REDIS_API_PASSWORD, "test-counters");
   const rateLimitRedis = createRedis(

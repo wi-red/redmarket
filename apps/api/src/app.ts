@@ -5,6 +5,7 @@ import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod
 import type { Redis } from "ioredis";
 import type { Auth } from "./auth/auth.ts";
 import { registerAuthRoutes } from "./auth/route.ts";
+import { registerE2eRoutes } from "./modules/e2e/routes.ts";
 import { registerEmailRoutes } from "./modules/email/routes.ts";
 import { createMeRepository } from "./modules/me/repository.ts";
 import { registerMeRoutes } from "./modules/me/routes.ts";
@@ -71,7 +72,11 @@ export async function buildApp(deps: AppDeps) {
   await app.register(hostCheckPlugin, { allowedHosts: [new URL(env.API_INTERNAL_URL).host] });
   await app.register(clientIpPlugin);
   await app.register(csrfPlugin, { appOrigin: new URL(env.APP_URL).origin });
-  await app.register(rateLimitPlugin, { redis: deps.rateLimitRedis, ...deps.rateLimit });
+  await app.register(rateLimitPlugin, {
+    redis: deps.rateLimitRedis,
+    max: env.RATE_LIMIT_API_MAX,
+    ...deps.rateLimit,
+  });
   await app.register(sessionPlugin, { auth: deps.auth, db: deps.db });
 
   app.get(HEALTH_PATH, { config: { rateLimit: false } }, async () => ({ status: "ok" }));
@@ -83,6 +88,10 @@ export async function buildApp(deps: AppDeps) {
   });
   await registerEmailRoutes(app, { auth: deps.auth, db: deps.db });
   await registerMeRoutes(app, createMeService(createMeRepository(deps.db)));
+
+  if (env.E2E_DIAGNOSTICS) {
+    await registerE2eRoutes(app, { trustProxy: env.TRUST_PROXY });
+  }
 
   return app;
 }

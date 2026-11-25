@@ -94,6 +94,14 @@ function productionGuards(env: { NODE_ENV: string; TRUST_PROXY?: string[] }, ctx
   }
 }
 
+function isTestHostname(appUrl: string) {
+  try {
+    return new URL(appUrl).hostname.toLowerCase().endsWith(".test");
+  } catch {
+    return false;
+  }
+}
+
 export const migrateEnvSchema = z.object({
   NODE_ENV: nodeEnv,
   DATABASE_URL_MIGRATOR: databaseUrl("migrator"),
@@ -121,8 +129,24 @@ export const apiEnvSchema = z
     IP_HMAC_KEY: secret,
     EMAIL_HMAC_KEY: secret,
     UNSUBSCRIBE_SECRET: secret,
+    RATE_LIMIT_API_MAX: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(5).max(1000).default(300),
+    ),
+    E2E_DIAGNOSTICS: z
+      .preprocess(emptyToUndefined, z.enum(["0", "1"]).default("0"))
+      .transform((value) => value === "1"),
   })
-  .superRefine(productionGuards);
+  .superRefine((env, ctx) => {
+    productionGuards(env, ctx);
+    if (env.E2E_DIAGNOSTICS && !isTestHostname(env.APP_URL)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["E2E_DIAGNOSTICS"],
+        message: "E2E_DIAGNOSTICS=1 refusé : le nom d'hôte de APP_URL doit se terminer par .test",
+      });
+    }
+  });
 
 export const apiJobsEnvSchema = z.object({
   ...base,
