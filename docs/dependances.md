@@ -5,6 +5,8 @@ Règles :
 - Versions verrouillées par `pnpm-lock.yaml`, installation `--frozen-lockfile` en CI.
 - `minimumReleaseAge: 1440` (minutes) minimum dans `pnpm-workspace.yaml`.
 - Les scripts de build (postinstall, install) sont bloqués par défaut. Un paquet n'entre dans `onlyBuiltDependencies` qu'avec une justification dans le tableau ci-dessous.
+- `allowBuilds: { esbuild: false }` : refus explicite du `postinstall` d'esbuild (dépendance de drizzle-kit et de vitest), qui ne fait que valider le binaire déjà fourni par le paquet optionnel `@esbuild/<plateforme>`. Avec `strictDepBuilds`, pnpm 12 exige qu'un script de build soit autorisé ou refusé explicitement ; `ignoredBuiltDependencies` n'est pas pris en compte par pnpm 12.23.0.
+- `verifyDepsBeforeRun: false` : par défaut, pnpm 12 vérifie avant chaque `pnpm run` ou `pnpm exec` que `node_modules` correspond au lockfile et lance une installation implicite sinon. Cette installation modifierait `node_modules` (voire le lockfile) en dehors de toute décision explicite : pendant le développement à plusieurs agents, elle casse la règle « un seul teammate à la fois touche `node_modules` », et en général elle exécute une résolution sans `--frozen-lockfile` à l'insu de l'utilisateur. Toute installation est donc explicite : `pnpm install --frozen-lockfile` (CI, après un pull) ou `pnpm add` sur décision tracée ici. Contrepartie : un script peut tourner sur un `node_modules` périmé ; la CI part toujours d'une installation figée, et en local on relance `pnpm install --frozen-lockfile` après un changement de lockfile.
 
 ## onlyBuiltDependencies
 | Paquet | Pourquoi il a besoin d'un script de build | Ajouté par | Date |
