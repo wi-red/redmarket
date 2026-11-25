@@ -15,7 +15,7 @@ x-e2e-client: &e2e-client
   image: redmarket/e2e-client:${RM_TAG:-local}
   build:
     context: ./e2e
-    dockerfile: playwright.Dockerfile
+    dockerfile: Dockerfile
   user: "1001:1001"
   command: ["sleep", "infinity"]
   shm_size: 1gb

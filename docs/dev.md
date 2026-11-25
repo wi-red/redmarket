@@ -4,6 +4,7 @@ Référence : docs/ARCHITECTURE.md §7 (Dev et E2E).
 
 ## Prérequis
 - Node 26 LTS et pnpm 12.23.0 (`corepack` ou installation directe).
+- Après un clone : `git config core.hooksPath .githooks` (hook pre-commit gitleaks, qui échoue si gitleaks est absent).
 - Docker en mode **rootless** avec le plugin compose. L'utilisateur n'est pas dans le groupe `docker` ; le contexte Docker pointe vers le socket rootless (`unix://$XDG_RUNTIME_DIR/docker.sock`).
 - `gitleaks` (hook pre-commit).
 - `caddy` ≥ 2.11, installé par le gestionnaire de paquets du système. Ne pas activer le service système fourni par le paquet : le Caddy de dev est lancé et arrêté par `pnpm dev`.
@@ -47,6 +48,9 @@ Les agents de développement tournent avec le même utilisateur. Avant le premie
 Ne pas utiliser `Read(./.env.*)` : un `deny` l'emporte sur un `allow` et bloquerait `.env.example`, dont les agents ont besoin. Seuls `.env` (à la racine, ignoré par git) et `.env.example` existent.
 
 Ces règles ne couvrent pas une lecture par une commande Bash : activer le sandbox Bash de l'assistant de code avec une restriction de lecture sur ces chemins si la version le permet.
+
+## Créer `.env`
+`node infra/scripts/init-env.mjs .env` crée `.env` depuis `.env.example` avec des valeurs de dev aléatoires (`node:crypto`, droits 600) et refuse d'écraser un fichier existant ; sans argument, il écrit sur la sortie standard. OAuth, VAPID, `SMTP_USER`/`SMTP_PASSWORD` et `APP_DOMAIN` restent vides. La CI l'utilise pour un `.env` éphémère. `pnpm infra:up` démarre seulement PostgreSQL, les deux Redis et Mailpit.
 
 ## Arrêter et réinitialiser
 - `pnpm dev:down` arrête la stack sans supprimer les volumes.

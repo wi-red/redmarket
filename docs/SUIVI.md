@@ -50,6 +50,8 @@ Dernière mise à jour : 2026-11-25.
 | 2026-11-25 | Next 16 ne rajoute pas son pair dans `X-Forwarded-For` : `edge` reste limité à `caddy` et `web`, et en e2e les clients de test sont sur un réseau `e2e-clients` avec `caddy` seul (ils ne joignent ni `web` ni `api`) ; Caddy retire `x-middleware-*` des réponses |
 | 2026-11-25 | En-têtes de sécurité des réponses `/api/*` posés par Fastify (helmet, CSP `default-src 'none'`, `no-store` si authentifié) et Caddy (HSTS) ; le proxy Next n'intervient pas sur `/api/*` (sinon Next recopie ses en-têtes dans la requête vers l'API) |
 | 2026-11-25 | pnpm : `allowBuilds: { esbuild: false }` (refus explicite ; `ignoredBuiltDependencies` n'est pas pris en compte par pnpm 12) et `verifyDepsBeforeRun: false` (pas d'installation implicite avant `pnpm run`/`exec`) |
+| 2026-11-25 | Pwned Passwords : vérification écrite dans l'API (le plugin `haveIBeenPwned` renvoie 500 si le service est injoignable) ; URL fixe, préfixe de 5 caractères, `Add-Padding`, sans redirection, 3 s max, réponse bornée, échec ouvert journalisé. Exception temporaire à « toute requête tierce passe par `packages/net` » : migration en 2.3. Erreurs de `/api/auth/*` au format Better Auth `{code,message}`, routes propres en `{error:{code,message}}` |
+| 2026-11-25 | Semgrep : règles `dependabot-missing-cooldown` (7 j) et `pnpm-minimum-release-age` (10080) exclues, nos valeurs restent 3 jours et 1440 minutes (CONVENTIONS.md) ; zizmor configuré à 3 jours. `blockExoticSubdeps: true`, `allowBuilds: { msgpackr-extract: false }` |
 | 2026-11-25 | `trustProxy` = IP exactes de `web` et `caddy` (dev : `127.0.0.1`), jamais un sous-réseau ; clé privée de la CA locale de Caddy ajoutée au modèle de menaces |
 
 ## Roadmap
@@ -111,7 +113,7 @@ Critères de fin Phase 1 :
 |---|---|---|
 | 2.1 | Revue robots.txt + CGU de chaque candidat (seule lecture de sites en direct autorisée), décisions dans docs/sources.md, choix de 2-3 marchands + Dealabs RSS (présenté pour validation) ; enregistrement des fixtures | scraping |
 | 2.2 | Compléments de schéma, `packages/queue` (files + payloads zod), `packages/llm` (interface seule), commandes CLI d'administration (file à revoir, activation des marchands) | back |
-| 2.3 | `packages/net` (client HTTP sûr, ARCHITECTURE.md §4.2) ; framework scraper : interface adapter, robots.txt, rate limit par domaine, backoff, cache, statut d'erreur, planification par priorité | scraping |
+| 2.3 | `packages/net` (client HTTP sûr, ARCHITECTURE.md §4.2), y compris la migration de l'appel Pwned Passwords de l'API ; framework scraper : interface adapter, robots.txt, rate limit par domaine, backoff, cache, statut d'erreur, planification par priorité | scraping |
 | 2.4 | Adapters retenus, Dealabs RSS, adapter Amazon Creators API désactivé | scraping |
 | 2.5 | Normalisation EAN/SKU/MPN/fuzzy, file à revoir, `normalization_stats`, historique, événements `price.changed` / `deal.created` | scraping |
 | 2.6 | Routes produits (recherche, fiche, offres, historique), deals, catégories, `product_price_stats` | back |
@@ -174,7 +176,7 @@ Critères de fin Phase 5 :
 | # | Tâche | Qui |
 |---|---|---|
 | 1.2 | Compose, Caddy, Postgres, Redis, `pnpm dev` : commité, vérifié sur conteneurs réels avec un faux `web` ; restent les contrôles avec les vraies apps (Fastify injoignable depuis l'hôte et `e2e-clients`, `pnpm dev` complet) | infra (Sonnet) |
-| 1.3 | gitleaks et CI | infra (Sonnet) |
+| 1.3 | gitleaks (hook actif), CI (5 jobs), Dependabot, CODEOWNERS : commité ; actionlint et zizmor sans erreur, audit bloquant démontré ; restent : correction semgrep dans `apps/api` (back), login GitHub pour CODEOWNERS (utilisateur), première exécution sur GitHub | infra (Sonnet) |
 | 1.4 | `packages/db`, `packages/shared` : commité (7c87124), 57 tests unitaires verts ; restent les 27 tests sur base réelle (migrations, droits par rôle, citext, cascade), à lancer quand la stack et `.env` sont prêts | back (Sonnet) |
 | 1.5 | `apps/api` (sources sans dépendances en cours ; tour 2 de dépendances à venir) | back (Sonnet) |
 | 1.6 | `apps/web` : code commité (lint, typecheck, 23 tests, build OK) ; restent les vérifications avec l'API et Caddy (parcours réels, CSRF à travers la rewrite, en-têtes `/api/*` et page 500, rendu navigateur avec la CSP de prod, `style-src` à nonce) et les mentions légales (informations à fournir par l'utilisateur) | front (Sonnet) |

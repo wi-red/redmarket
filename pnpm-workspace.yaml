@@ -10,4 +10,6 @@ engineStrict: true
 saveExact: true
 allowBuilds:
   esbuild: false
+  msgpackr-extract: false
 verifyDepsBeforeRun: false
+blockExoticSubdeps: true
