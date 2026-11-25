@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+minimumReleaseAge: 1440
+strictDepBuilds: true
+onlyBuiltDependencies: []
+trustPolicy: no-downgrade
+engineStrict: true
+saveExact: true

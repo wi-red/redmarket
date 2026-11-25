@@ -1,0 +1,54 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**/*.{ts,tsx,js,mjs,cjs,json,jsonc,css}",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.next",
+      "!**/.turbo",
+      "!**/coverage",
+      "!.*",
+      "!docs",
+      "!pnpm-lock.yaml"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": { "enabled": true },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "overrides": [
+    {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@redmarket/db": "apps/web n'importe jamais packages/db : passer par /api/*",
+                  "@redmarket/queue": "apps/web n'importe jamais packages/queue : passer par /api/*"
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@redmarket/db/*",
+                      "@redmarket/queue/*",
+                      "**/packages/db",
+                      "**/packages/db/**",
+                      "**/packages/queue",
+                      "**/packages/queue/**"
+                    ],
+                    "message": "apps/web n'importe jamais packages/db ni packages/queue : passer par /api/*"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

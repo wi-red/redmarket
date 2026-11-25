@@ -63,7 +63,9 @@ Configuration pnpm (`pnpm-workspace.yaml`) :
 - `minimumReleaseAge: 1440` (minimum) ;
 - `onlyBuiltDependencies` limité aux paquets qui en ont réellement besoin, chacun justifié dans docs/dependances.md ;
 - `strictDepBuilds: true` : un script de build non approuvé fait échouer l'installation ;
-- `trustPolicy: no-downgrade` si la version de pnpm le propose.
+- `trustPolicy: no-downgrade` (supporté par pnpm 12.23.0, actif) ;
+- `engineStrict: true` et `saveExact: true` ;
+- tous ces réglages dans `pnpm-workspace.yaml`, jamais dans `.npmrc`.
 
 CI : `pnpm install --frozen-lockfile` puis `pnpm audit --audit-level=high`, échec sur toute vulnérabilité haute ou critique.
 
@@ -91,7 +93,7 @@ packages/
   net/                 client HTTP sûr (P2)                        scraping
   llm/                 interface LlmProvider (P2), impl (P5)       back puis ia
   hardware/            parseurs de rapports, score, goulots (P4)   back
-  config/              tsconfig et biome partagés                  infra
+  config/              tsconfig.{base,node,next}.json, biome.base.json (jamais biome.json : Biome le prendrait pour une seconde racine)   infra
 infra/
   compose.yaml         base = production
   compose.dev.yaml     surcharge dev
