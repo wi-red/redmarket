@@ -19,6 +19,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:fresh": "RESET_TEST_DB=1 vitest run",
     "generate": "drizzle-kit generate",
     "migrate": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/migrate.ts"
   },

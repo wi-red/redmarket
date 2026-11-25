@@ -128,6 +128,7 @@ export const securityEventType = pgEnum("security_event_type", [
   "session_revoked",
   "account_deletion",
   "import_token_created",
+  "password_check_unavailable",
 ]);
 
 export const securityEvent = pgTable(

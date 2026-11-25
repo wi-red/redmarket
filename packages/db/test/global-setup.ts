@@ -5,11 +5,13 @@ export default async function setup() {
   if (!integrationEnabled()) {
     return;
   }
-  const pool = testPool("migrator");
-  try {
-    await resetDatabase(pool);
-  } finally {
-    await pool.end();
+  if (process.env.RESET_TEST_DB === "1") {
+    const pool = testPool("migrator");
+    try {
+      await resetDatabase(pool);
+    } finally {
+      await pool.end();
+    }
   }
   await runMigrations({ NODE_ENV: "test", ...testEnv() });
 }

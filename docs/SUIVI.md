@@ -188,7 +188,7 @@ Critères de fin Phase 5 :
 | 1.2 | Compose, Caddy, Postgres, Redis, `pnpm dev` : commité, vérifié sur conteneurs réels avec un faux `web` ; restent les contrôles avec les vraies apps (Fastify injoignable depuis l'hôte et `e2e-clients`, `pnpm dev` complet) | infra (Sonnet) |
 | 1.3 | gitleaks (hook actif), CI (5 jobs), Dependabot, CODEOWNERS : commité ; actionlint et zizmor sans erreur, audit bloquant démontré ; restent : correction semgrep dans `apps/api` (back), login GitHub pour CODEOWNERS (utilisateur), première exécution sur GitHub | infra (Sonnet) |
 | 1.4 | `packages/db`, `packages/shared` : commité (7c87124), 57 tests unitaires verts ; restent les 27 tests sur base réelle (migrations, droits par rôle, citext, cascade), à lancer quand la stack et `.env` sont prêts | back (Sonnet) |
-| 1.5 | `apps/api` (sources sans dépendances en cours ; tour 2 de dépendances à venir) | back (Sonnet) |
+| 1.5 | `apps/api`, `packages/queue` : partie 1 commitée (74 tests unitaires api, 6 queue, biome et tsc propres, correctif semgrep, Pwned Passwords borné avec migration 0002, image Docker construite et contrôlée : 1000:1000, refus d'un env invalide, aucun `.env`) ; restent les 58 tests d'intégration (en attente du `.env` de l'utilisateur et de la stack) et le rapport de démonstration du critère | back (Sonnet) |
 | 1.6 | `apps/web` : code commité (lint, typecheck, 23 tests, build OK) ; restent les vérifications avec l'API et Caddy (parcours réels, CSRF à travers la rewrite, en-têtes `/api/*` et page 500, rendu navigateur avec la CSP de prod, `style-src` à nonce) et les mentions légales (informations à fournir par l'utilisateur) | front (Sonnet) |
 
 

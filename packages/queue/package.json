@@ -1,0 +1,29 @@
+{
+  "name": "@redmarket/queue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@redmarket/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@redmarket/shared": "workspace:*",
+    "bullmq": "6.7.8",
+    "ioredis": "6.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@redmarket/config": "workspace:*",
+    "@types/node": "26.6.6",
+    "vitest": "5.1.1"
+  }
+}
