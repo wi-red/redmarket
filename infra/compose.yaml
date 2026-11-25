@@ -1,0 +1,270 @@
+name: redmarket
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-api-image: &api-image
+  image: redmarket/api:${RM_TAG:-local}
+  pull_policy: never
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    user: "999:999"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?}
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?}
+      POSTGRES_SCRAPER_PASSWORD: ${POSTGRES_SCRAPER_PASSWORD:?}
+      POSTGRES_ALERTS_PASSWORD: ${POSTGRES_ALERTS_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    tmpfs:
+      - /tmp
+      - /run/postgresql
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d redmarket"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [data]
+
+  redis:
+    <<: *service
+    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    user: redis
+    entrypoint: ["/entrypoint.sh"]
+    environment:
+      REDIS_API_PASSWORD: ${REDIS_API_PASSWORD:?}
+      REDIS_API_JOBS_PASSWORD: ${REDIS_API_JOBS_PASSWORD:?}
+      REDIS_SCRAPER_PASSWORD: ${REDIS_SCRAPER_PASSWORD:?}
+      REDIS_ALERTS_PASSWORD: ${REDIS_ALERTS_PASSWORD:?}
+      REDISCLI_AUTH: ${REDIS_API_PASSWORD:?}
+    volumes:
+      - redis_data:/data
+      - ./redis/queue-entrypoint.sh:/entrypoint.sh:ro
+    tmpfs:
+      - /run/redis:mode=0700,uid=999,gid=1000
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user api ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+
+  redis-ratelimit:
+    <<: *service
+    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    user: redis
+    entrypoint: ["/entrypoint.sh"]
+    environment:
+      REDIS_RATELIMIT_API_PASSWORD: ${REDIS_RATELIMIT_API_PASSWORD:?}
+      REDISCLI_AUTH: ${REDIS_RATELIMIT_API_PASSWORD:?}
+    volumes:
+      - ./redis/ratelimit-entrypoint.sh:/entrypoint.sh:ro
+    tmpfs:
+      - /data
+      - /run/redis:mode=0700,uid=999,gid=1000
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user api ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+
+  migrate:
+    <<: [*service, *api-image]
+    user: "1000:1000"
+    restart: "no"
+    command: ["node", "dist/migrate.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_MIGRATOR: postgres://redmarket_migrator:${POSTGRES_MIGRATOR_PASSWORD:?}@postgres:5432/redmarket
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  api:
+    <<: [*service, *api-image]
+    user: "1000:1000"
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "dist/server.js"]
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:?}
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+      API_INTERNAL_URL: http://api:3001
+      TRUST_PROXY: 172.29.20.11,172.29.10.10
+      DATABASE_URL_API: postgres://redmarket_api:${POSTGRES_API_PASSWORD:?}@postgres:5432/redmarket
+      REDIS_URL: redis://redis:6379
+      REDIS_API_PASSWORD: ${REDIS_API_PASSWORD:?}
+      REDIS_RATELIMIT_URL: redis://redis-ratelimit:6379
+      REDIS_RATELIMIT_API_PASSWORD: ${REDIS_RATELIMIT_API_PASSWORD:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      IP_HMAC_KEY: ${IP_HMAC_KEY:?}
+      EMAIL_HMAC_KEY: ${EMAIL_HMAC_KEY:?}
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?}
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-ratelimit:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [app, data, egress]
+
+  api-jobs:
+    <<: [*service, *api-image]
+    user: "1000:1000"
+    command: ["node", "dist/jobs.js"]
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:?}
+      DATABASE_URL_API: postgres://redmarket_api:${POSTGRES_API_PASSWORD:?}@postgres:5432/redmarket
+      REDIS_URL: redis://redis:6379
+      REDIS_API_JOBS_PASSWORD: ${REDIS_API_JOBS_PASSWORD:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:?}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+      EMAIL_HMAC_KEY: ${EMAIL_HMAC_KEY:?}
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?}
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$(find /tmp/heartbeat -mmin -1 2>/dev/null)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [data, egress]
+
+  web:
+    <<: *service
+    image: redmarket/web:${RM_TAG:-local}
+    user: "1000:1000"
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        APP_URL: ${APP_URL:?}
+        API_INTERNAL_URL: http://api:3001
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      APP_URL: ${APP_URL:?}
+      API_INTERNAL_URL: http://api:3001
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: 172.29.10.11
+      app:
+        ipv4_address: 172.29.20.11
+
+  caddy:
+    <<: *service
+    image: redmarket/caddy:${RM_TAG:-local}
+    user: "65532:65532"
+    build:
+      context: ./caddy
+    pull_policy: never
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      WEB_UPSTREAM: 172.29.10.11:3000
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - ./caddy:/etc/caddy:ro
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: 172.29.10.10
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.29.10.0/24
+          ip_range: 172.29.10.128/25
+  app:
+    ipam:
+      config:
+        - subnet: 172.29.20.0/24
+          ip_range: 172.29.20.128/25
+  data:
+    internal: true
+  egress: {}

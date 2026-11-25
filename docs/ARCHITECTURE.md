@@ -322,6 +322,7 @@ Les rapports HWiNFO, CPU-Z et Speccy sont parsés en mémoire et jamais stockés
 ### Redis
 - `redis` (files et compteurs par cible) : mot de passe, ACL par service (`api`, `api-jobs`, `scraper`, `alerts`) avec `-@dangerous` (pas de `FLUSHALL`, `CONFIG`, `MODULE`, `DEBUG`), `maxmemory` explicite, `noeviction`, supervision de la mémoire.
 - `redis-ratelimit` (compteurs par IP uniquement) : mot de passe, ACL, `maxmemory 64mb`, `allkeys-lru`. Utilisé seulement par l'API.
+- ACL par motif de clés : `api` et `api-jobs` sur `rm:q:notify.email:*`, `rm:q:maintenance:*`, `rm:t:*` ; `scraper` sur `rm:q:scrape.merchant:*`, `rm:q:scrape.deals:*`, `rm:q:price.changed:*`, `rm:q:deal.created:*` ; `alerts` sur `rm:q:price.changed:*`, `rm:q:deal.created:*`, `rm:q:notify.email:*`, `rm:q:notify.push:*`. Utilisateur `default` désactivé, `CONFIG` interdit (`INFO` autorisé pour BullMQ).
 
 ### Dev
 - `pnpm dev` lance `docker compose -f infra/compose.yaml -f infra/compose.dev.yaml up -d --wait` puis `turbo dev` (web, api, api-jobs, scraper, alerts en hot reload sur l'hôte).
@@ -334,6 +335,9 @@ Les rapports HWiNFO, CPU-Z et Speccy sont parsés en mémoire et jamais stockés
 - Next n'accepte que l'hôte `redmarket.test:8443` en dev (`allowedDevOrigins: ["redmarket.test"]`, sans joker) et Fastify n'accepte que l'hôte amont attendu, contre le DNS rebinding depuis le navigateur. Mailpit de dev protégé par `MP_UI_AUTH` (identifiants de dev dans `.env`).
 - La CA locale est importée une fois par le développeur (`root.crt` seulement), procédure dans docs/dev.md. La clé privée de la CA ne doit jamais être lue, copiée ni montée dans un conteneur (§8.1).
 - `redmarket.test` est résolu vers `127.0.0.1` par `/etc/hosts` (ajouté par le développeur).
+- `compose.dev.yaml` rend le réseau `data` non interne (un réseau interne ne peut pas publier de ports) ; les ports restent liés à `127.0.0.1`. `pnpm dev` ne démarre que `postgres`, `redis`, `redis-ratelimit` et `mailpit` en conteneurs ; les apps tournent sur l'hôte. La base `redmarket_test` n'existe qu'en dev (`POSTGRES_CREATE_TEST_DB=1`).
+- Projets Compose : `redmarket` (dev) et `redmarket-e2e` (e2e).
+- Plan d'adresses : `edge` 172.29.10.0/24 (`caddy` .10, `web` .11, IPv4 seulement), `app` 172.29.20.0/24 (`web` .11), `e2e-clients` 172.29.11.0/24 et fd7a:3c1e:5b9d:11::/64 (`caddy` .10/::10, `playwright` .20, clients .21 à .24), `ip_range` dynamiques en .128/25 (et ::1:0/112). `TRUST_PROXY` prod et e2e : `172.29.20.11,172.29.10.10`.
 
 ### E2E
 `compose.yaml` + `compose.e2e.yaml`, applications construites en images, Mailpit. Fonctionne à l'identique en Docker rootless (poste de dev) et rootful (CI GitHub Actions) ; **la CI fait référence pour les tests de la chaîne d'IP**.

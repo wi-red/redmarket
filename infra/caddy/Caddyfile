@@ -1,0 +1,14 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+import common.caddy
+
+{$APP_DOMAIN} {
+	import rm_site
+}
+
+import rm_health

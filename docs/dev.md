@@ -48,6 +48,11 @@ Ne pas utiliser `Read(./.env.*)` : un `deny` l'emporte sur un `allow` et bloquer
 
 Ces règles ne couvrent pas une lecture par une commande Bash : activer le sandbox Bash de l'assistant de code avec une restriction de lecture sur ces chemins si la version le permet.
 
+## Arrêter et réinitialiser
+- `pnpm dev:down` arrête la stack sans supprimer les volumes.
+- Les rôles PostgreSQL et leurs mots de passe ne sont créés qu'au premier démarrage d'un volume vide : après un changement de mot de passe dans `.env`, supprimer les volumes de dev (`docker volume rm redmarket_postgres_data redmarket_redis_data`), ce qui efface les données de dev.
+- Les mots de passe de `.env` sont en hexadécimal ou base64url (ils entrent dans des URL), par exemple `openssl rand -hex 32`.
+
 ## Faire confiance à la CA locale (une fois)
 Au premier lancement de `pnpm dev`, Caddy crée sa CA locale dans son stockage par défaut, `~/.local/share/caddy/pki/authorities/local/`. On n'utilise pas `caddy trust` (il exige l'API d'administration, désactivée).
 

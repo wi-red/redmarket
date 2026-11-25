@@ -27,4 +27,8 @@ Règles :
 | `vitest` 5.1.1 (dev) | Tests unitaires et d'intégration | Jest |
 | `@types/node` 26.6.6, `@types/react`, `@types/react-dom` 19.3.0 (dev) | Types | — |
 | Composants d'interface | Écrits à la main dans le style shadcn (Button, Input, Label, Card, Alert), sans le paquet `shadcn` ni radix-ui | `shadcn` + radix (plus de dépendances) |
+| Images Docker (épinglées par digest, mises à jour par Dependabot) | `postgres:18-trixie`, `redis:8-alpine` (8.12.0), `caddy:2.11-alpine` (2.11.9), `axllent/mailpit` v1.34.0, `mcr.microsoft.com/playwright:v1.65.1-noble` (garder `@playwright/test` 1.65.1 aligné) | — |
+| Alerte modérée acceptée | esbuild ≤ 0.24.2 (GHSA-67mh-4wv8-2f99, serveur de dev d'esbuild) via drizzle-kit et better-auth : outil de dev jamais lancé en mode serveur ; sous le seuil `high` de la CI ; à revoir à chaque mise à jour de drizzle-kit | `overrides` d'esbuild (risque de casse) |
+| `drizzle-orm` 0.45.4, `pg` 8.23.1 (db) | ORM et pilote PostgreSQL (peers de l'adapter Drizzle de Better Auth) | — |
+| `drizzle-kit` 0.31.11, `@types/pg` 8.23.1 (db, dev) | Génération des migrations SQL ; esbuild refusé au build (son postinstall ne fait que valider le binaire) | Migrations écrites à la main |
 | `typescript` 7.0.2 (dev) | Typage, compilateur natif TS 7. Pas de script de build. Compatibilité avec Next.js à vérifier en 1.6 (si Next exige l'API JS de TS 6, épingler `typescript` 6.x dans `apps/web` uniquement et le noter ici) | — |

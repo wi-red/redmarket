@@ -1,0 +1,167 @@
+x-service: &service
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-e2e-client: &e2e-client
+  <<: *service
+  image: redmarket/e2e-client:${RM_TAG:-local}
+  build:
+    context: ./e2e
+    dockerfile: playwright.Dockerfile
+  user: "1001:1001"
+  command: ["sleep", "infinity"]
+  shm_size: 1gb
+  environment:
+    NODE_EXTRA_CA_CERTS: /ca/root.crt
+    HOME: /home/pwuser
+  volumes:
+    - e2e_ca_public:/ca:ro
+  tmpfs:
+    - /tmp
+    - /home/pwuser:mode=0700,uid=1001,gid=1001
+  depends_on:
+    ca-export:
+      condition: service_completed_successfully
+    caddy:
+      condition: service_healthy
+
+services:
+  api:
+    environment:
+      APP_URL: https://redmarket.test:8444
+      BETTER_AUTH_SECRET: ${E2E_BETTER_AUTH_SECRET:?}
+
+  api-jobs:
+    environment:
+      APP_URL: https://redmarket.test:8444
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  web:
+    environment:
+      APP_URL: https://redmarket.test:8444
+
+  caddy:
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.e2e", "--adapter", "caddyfile"]
+    ports: !override
+      - "127.0.0.1:8444:8444"
+    networks:
+      edge:
+        ipv4_address: 172.29.10.10
+      e2e-clients:
+        ipv4_address: 172.29.11.10
+        ipv6_address: fd7a:3c1e:5b9d:11::10
+        aliases:
+          - redmarket.test
+
+  mailpit:
+    <<: *service
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    user: "65534:65534"
+    environment:
+      MP_UI_AUTH: ${MP_UI_AUTH:?}
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [data, e2e-clients]
+
+  ca-export:
+    <<: *service
+    image: redmarket/caddy:${RM_TAG:-local}
+    pull_policy: never
+    restart: "no"
+    network_mode: none
+    user: "65532:65532"
+    command:
+      - sh
+      - -c
+      - >-
+        i=0;
+        until [ -f /data/caddy/pki/authorities/local/root.crt ]; do
+        i=$$((i + 1));
+        [ "$$i" -gt 60 ] && exit 1;
+        sleep 1;
+        done;
+        cp /data/caddy/pki/authorities/local/root.crt /ca-public/root.crt &&
+        chmod 644 /ca-public/root.crt
+    volumes:
+      - caddy_data:/data:ro
+      - e2e_ca_public:/ca-public
+    depends_on:
+      caddy:
+        condition: service_healthy
+
+  playwright:
+    <<: *e2e-client
+    networks:
+      e2e-clients:
+        ipv4_address: 172.29.11.20
+        ipv6_address: fd7a:3c1e:5b9d:11::20
+    extra_hosts:
+      - "redmarket.test=172.29.11.10"
+
+  client-a:
+    <<: *e2e-client
+    networks:
+      e2e-clients:
+        ipv4_address: 172.29.11.21
+        ipv6_address: fd7a:3c1e:5b9d:11::21
+    extra_hosts:
+      - "redmarket.test=172.29.11.10"
+
+  client-b:
+    <<: *e2e-client
+    networks:
+      e2e-clients:
+        ipv4_address: 172.29.11.22
+        ipv6_address: fd7a:3c1e:5b9d:11::22
+    extra_hosts:
+      - "redmarket.test=172.29.11.10"
+
+  client-c:
+    <<: *e2e-client
+    networks:
+      e2e-clients:
+        ipv4_address: 172.29.11.23
+        ipv6_address: fd7a:3c1e:5b9d:11::23
+    extra_hosts:
+      - "redmarket.test=fd7a:3c1e:5b9d:11::10"
+
+  client-d:
+    <<: *e2e-client
+    networks:
+      e2e-clients:
+        ipv4_address: 172.29.11.24
+        ipv6_address: fd7a:3c1e:5b9d:11::24
+    extra_hosts:
+      - "redmarket.test=fd7a:3c1e:5b9d:11::10"
+
+volumes:
+  e2e_ca_public:
+
+networks:
+  e2e-clients:
+    internal: true
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 172.29.11.0/24
+          ip_range: 172.29.11.128/25
+        - subnet: fd7a:3c1e:5b9d:11::/64
+          ip_range: fd7a:3c1e:5b9d:11:0:0:1:0/112

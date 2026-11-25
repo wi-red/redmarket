@@ -1,0 +1,38 @@
+(rm_site) {
+	encode zstd gzip
+
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	header -Server
+
+	request_header -x-rm-client-ip
+	request_header -x-middleware-subrequest
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>uri query {
+				delete token
+			}
+		}
+	}
+
+	reverse_proxy {$WEB_UPSTREAM} {
+		header_up X-Forwarded-For {remote_host}
+		header_up -Forwarded
+		header_up -X-Real-Ip
+		header_up -X-Forwarded-Host
+		header_down -x-middleware-*
+		header_down -x-nextjs-*
+	}
+}
+
+(rm_health) {
+	http://127.0.0.1:8081 {
+		bind 127.0.0.1
+		respond /healthz "ok" 200
+	}
+}

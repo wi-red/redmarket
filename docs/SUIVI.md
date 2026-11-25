@@ -49,6 +49,7 @@ Dernière mise à jour : 2026-11-25.
 | 2026-11-25 | Liens d'email (vérification, changement d'email, reset, suppression) : ils ouvrent une page front qui fait un POST après action de l'utilisateur ; les routes GET de Better Auth qui muteraient (`/verify-email`, callbacks) sont désactivées (`disabledPaths`) et remplacées par des POST (règle « aucune GET ne modifie », jetons non consommés par les scanners de liens) ; confirmation par clic explicite sur chaque page ; pages `/verification`, `/confirmation-email`, `/reinitialisation`, `/confirmation-suppression` ; route `POST /api/email/verify`. Seule exception : `GET /api/auth/callback/:provider` (retour OAuth, protégé par `state` + PKCE) |
 | 2026-11-25 | Next 16 ne rajoute pas son pair dans `X-Forwarded-For` : `edge` reste limité à `caddy` et `web`, et en e2e les clients de test sont sur un réseau `e2e-clients` avec `caddy` seul (ils ne joignent ni `web` ni `api`) ; Caddy retire `x-middleware-*` des réponses |
 | 2026-11-25 | En-têtes de sécurité des réponses `/api/*` posés par Fastify (helmet, CSP `default-src 'none'`, `no-store` si authentifié) et Caddy (HSTS) ; le proxy Next n'intervient pas sur `/api/*` (sinon Next recopie ses en-têtes dans la requête vers l'API) |
+| 2026-11-25 | pnpm : `allowBuilds: { esbuild: false }` (refus explicite ; `ignoredBuiltDependencies` n'est pas pris en compte par pnpm 12) et `verifyDepsBeforeRun: false` (pas d'installation implicite avant `pnpm run`/`exec`) |
 | 2026-11-25 | `trustProxy` = IP exactes de `web` et `caddy` (dev : `127.0.0.1`), jamais un sous-réseau ; clé privée de la CA locale de Caddy ajoutée au modèle de menaces |
 
 ## Roadmap
@@ -172,8 +173,10 @@ Critères de fin Phase 5 :
 ### En cours
 | # | Tâche | Qui |
 |---|---|---|
-| 1.2 puis 1.3 | Compose, Caddy, Postgres, Redis ; puis gitleaks et CI | infra (Sonnet) |
-| 1.4 puis 1.5 | `packages/db`, `packages/shared` ; puis `apps/api` | back (Sonnet) |
+| 1.2 | Compose, Caddy, Postgres, Redis, `pnpm dev` : commité, vérifié sur conteneurs réels avec un faux `web` ; restent les contrôles avec les vraies apps (Fastify injoignable depuis l'hôte et `e2e-clients`, `pnpm dev` complet) | infra (Sonnet) |
+| 1.3 | gitleaks et CI | infra (Sonnet) |
+| 1.4 | `packages/db`, `packages/shared` : commité (7c87124), 57 tests unitaires verts ; restent les 27 tests sur base réelle (migrations, droits par rôle, citext, cascade), à lancer quand la stack et `.env` sont prêts | back (Sonnet) |
+| 1.5 | `apps/api` (sources sans dépendances en cours ; tour 2 de dépendances à venir) | back (Sonnet) |
 | 1.6 | `apps/web` : code commité (lint, typecheck, 23 tests, build OK) ; restent les vérifications avec l'API et Caddy (parcours réels, CSRF à travers la rewrite, en-têtes `/api/*` et page 500, rendu navigateur avec la CSP de prod, `style-src` à nonce) et les mentions légales (informations à fournir par l'utilisateur) | front (Sonnet) |
 
 

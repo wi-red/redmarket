@@ -1,0 +1,18 @@
+{
+	admin off
+	skip_install_trust
+	https_port 8444
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+import common.caddy
+
+https://redmarket.test:8444 {
+	tls internal
+	import rm_site
+}
+
+import rm_health
