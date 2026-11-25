@@ -141,6 +141,14 @@ const checkTrustProxy = (config, label) => {
 
 const prod = loadConfig("compose.yaml");
 if (prod) {
+  for (const [name, service] of Object.entries(prod.services)) {
+    check(
+      service.environment?.SMTP_REQUIRE_TLS !== "false",
+      `prod/${name} : SMTP_REQUIRE_TLS=false interdit`,
+    );
+  }
+}
+if (prod) {
   const ports = publishedPorts(prod).map(([name]) => name);
   check(
     ports.length === 1 && ports[0] === "caddy",
@@ -211,6 +219,10 @@ if (e2e) {
     "e2e : seul caddy publie, sur 127.0.0.1:8444",
   );
   checkTrustProxy(e2e, "e2e");
+  check(
+    e2e.services["api-jobs"]?.environment?.NODE_ENV === "production",
+    "e2e : api-jobs doit tourner en NODE_ENV production",
+  );
   check(
     e2e.services.api.environment?.E2E_DIAGNOSTICS === "1",
     "e2e : E2E_DIAGNOSTICS=1 attendu sur api",

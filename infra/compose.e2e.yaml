@@ -46,8 +46,8 @@ services:
 
   api-jobs:
     environment:
-      NODE_ENV: development
       APP_URL: https://redmarket.test:8444
+      SMTP_REQUIRE_TLS: "false"
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_USER: ""
