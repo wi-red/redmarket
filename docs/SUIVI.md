@@ -1,6 +1,6 @@
 # Suivi du projet RedMarket
 
-Dernière mise à jour : 2026-11-25.
+Dernière mise à jour : 2026-12-09.
 
 ## Reprise rapide
 - Règle : quand l'utilisateur envoie STOP, tout est mis en pause immédiatement (teammates arrêtés au point stable, aucune commande lancée) jusqu'à ce qu'il relance. Un seul teammate actif à la fois ; commits par petites étapes vérifiées.
@@ -8,7 +8,8 @@ Dernière mise à jour : 2026-11-25.
 - Phase en cours : **Phase 1**. Phase 0 validée par l'utilisateur le 2026-11-24 (audit docs/securite/audit-phase-0.md, aucun critique ni haut ouvert). Changement de conception dev rootless fait (tâche 0.7, docs/securite/revue-dev-rootless.md). Sandbox Bash non activé : risque résiduel au §8.4 d'ARCHITECTURE.md, tâche 1.9.
 - État : 1.1, 1.4, 1.5, 1.7 faites ; 1.2, 1.3, 1.6 commitées avec des points restants (voir En cours). Seule la stack de dev (`redmarket`) tourne ; le projet `redmarket-e2e` est supprimé à la fin de chaque `pnpm test:e2e`. Aucun teammate actif. Arbre de travail propre.
 - Points ouverts issus de 1.7 : premier run de la CI rootful (dépôt GitHub à créer, push soumis à l'accord de l'utilisateur) ; `apps/web/Dockerfile` copie les fichiers en `1000:1000` (modifiables par le processus), à durcir en propriété root, point pour l'audit de phase.
-- Espace disque : 3,6 Go libres le 2026-11-25 après les e2e ; ~1,65 Go de cache de build Docker récupérable, seulement avec l'accord de l'utilisateur.
+- Espace disque : 1,7 Go libres le 2026-12-09 (seuil d'alerte 1,5 Go) ; cache de build Docker récupérable, seulement avec l'accord de l'utilisateur.
+- Publication (2026-12-09) : README racine ajouté ; historique scanné par gitleaks (38 commits, aucune fuite) ; lint, typecheck et 262 tests verts. Le push est fait par l'utilisateur (`git push` refusé aux agents).
 - Prochaine action : restes de 1.2 et 1.6 (contrôles avec les vraies apps, désormais possibles), 1.8, 1.9, puis audit securite de la Phase 1.
 - Prérequis machine (détail dans docs/dev.md) : Docker rootless avec le plugin compose, `gitleaks`, `caddy` ≥ 2.11 (service système non activé), `nss`, ligne `127.0.0.1 redmarket.test` dans `/etc/hosts`, pnpm 12.23.0, Node 26.13.1. Après le premier `pnpm dev` complet : import de `~/.local/share/caddy/pki/authorities/local/root.crt` par l'utilisateur avec `sudo trust anchor --store`, jamais `root.key`.
 - Réglages GitHub à faire par l'utilisateur quand le dépôt sera créé : protection de branche sur `main`, secret scanning avec push protection, Dependabot activé.
@@ -200,6 +201,7 @@ Critères de fin Phase 5 :
 | 1.5 | `apps/api`, `packages/queue` : Fastify, Better Auth, `api-jobs`, `notify.email`. 135 tests (dont 58 d'intégration sur PostgreSQL et Redis réels) verts, rejoués par le chef de projet ; image Docker contrôlée. Limites acceptées : aller-retour OAuth complet non testé (hooks et configuration testés ; à couvrir par un fournisseur simulé en e2e), arrêt de `redis-ratelimit` simulé par un port fermé, SMTP simulé (Mailpit en 1.7), démarrage du serveur avec `TRUST_PROXY` invalide vérifié dans l'image mais sans test automatisé | back | 2026-11-25 |
 | 1.1 | Racine du monorepo : `package.json` (pnpm 12.23.0, Node 26, scripts), `pnpm-workspace.yaml` (`minimumReleaseAge` 1440, `strictDepBuilds`, `onlyBuiltDependencies: []`, `trustPolicy: no-downgrade`, `engineStrict`, `saveExact`), `turbo.json`, `biome.json` + `packages/config` (tsconfig, `biome.base.json`, `noRestrictedImports` sur `apps/web`), `.nvmrc`, `.env.example`, `.gitignore`, `.dockerignore`, `.editorconfig`. Critères vérifiés par le chef de projet (install figée, lint, typecheck, import interdit refusé, build non approuvé refusé, gitleaks) | infra | 2026-11-25 |
 | 0.7 | Changement de conception dev rootless (ARCHITECTURE §3, §5.1, §5.5, §5.6, §7, §8 ; CONVENTIONS.md ; deploiement.md ; 1.2, 1.4, 1.5, 1.6, 1.7 ; docs/dev.md), revue securite (docs/securite/revue-dev-rootless.md) et corrections intégrées ; R-01/R-20 appliqués dans la configuration de l'assistant par vous (cc4aa0a) | chef de projet + securite + vous | 2026-11-25 |
+| 1.11 | Préparation de la publication : README racine, scan gitleaks de l'historique, vérifications lint/typecheck/tests | chef de projet | 2026-12-09 |
 | 0.6 | Permissions de l'assistant de code du projet (N-08) dans la configuration de l'assistant : deny (lecture de `.env`, `.env.local`, la configuration locale de l'assistant, `~/.ssh/**` ; `git push`) et ask (WebFetch, WebSearch) | vous | 2026-11-25 |
 
 | 1.7 | `pnpm test:e2e` : 28 tests Playwright via Caddy → Next → Fastify (chaîne d'IP IPv4/IPv6, CSRF, rate limit, isolation réseau, parcours inscription → Mailpit → connexion → déconnexion, attributs du cookie) ; `/api/_e2e/echo` derrière `E2E_DIAGNOSTICS` ; `SMTP_REQUIRE_TLS` ; job CI e2e. Rejoué par le chef de projet. Limites connues : chemin TLS SMTP réel vers Resend non couvert par l'e2e (Mailpit sans TLS, `requireTLS` prouvé par test unitaire) ; CI rootful pas encore exécutée | infra, back, front | 2026-11-25 |
