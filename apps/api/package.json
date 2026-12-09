@@ -12,25 +12,25 @@
     "migrate": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/migrate.ts"
   },
   "dependencies": {
-    "@fastify/helmet": "13.2.0",
+    "@fastify/helmet": "13.2.1",
     "@fastify/rate-limit": "11.3.0",
     "@redmarket/db": "workspace:*",
     "@redmarket/queue": "workspace:*",
     "@redmarket/shared": "workspace:*",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
-    "ioredis": "6.1.0",
-    "nodemailer": "10.6.1",
+    "ioredis": "6.1.1",
+    "nodemailer": "10.6.4",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@redmarket/config": "workspace:*",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
