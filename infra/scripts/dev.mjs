@@ -90,28 +90,46 @@ const compose = spawnSync("docker", [...composeArgs, "up", "-d", "--wait", ...DE
 });
 if (compose.status !== 0) fail("échec du démarrage de la stack Docker de dev");
 
+const migrate = spawnSync("pnpm", ["--filter", "@redmarket/api", "run", "migrate"], {
+  cwd: root,
+  stdio: "inherit",
+});
+if (migrate.status !== 0) fail("échec des migrations de la base de dev, apps non lancées");
+
 const children = [];
 let stopping = false;
 
-const stop = (code) => {
+const signalGroup = (child, signal) => {
+  try {
+    process.kill(-child.pid, signal);
+  } catch {}
+};
+
+const groupAlive = (child) => {
+  try {
+    process.kill(-child.pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const stop = async (code) => {
   if (stopping) return;
   stopping = true;
-  for (const child of children) child.kill("SIGTERM");
-  const timer = setTimeout(() => {
-    for (const child of children) child.kill("SIGKILL");
-  }, 10000);
-  Promise.all(children.map((child) => new Promise((resolve) => child.once("exit", resolve)))).then(
-    () => {
-      clearTimeout(timer);
-      process.exit(code);
-    },
-  );
+  for (const child of children) signalGroup(child, "SIGTERM");
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline && children.some(groupAlive)) await sleep(100);
+  for (const child of children) signalGroup(child, "SIGKILL");
+  process.exit(code);
 };
 
 const run = (command, args, env) => {
-  const child = spawn(command, args, { cwd: root, stdio: "inherit", env });
+  const child = spawn(command, args, { cwd: root, stdio: "inherit", env, detached: true });
   children.push(child);
-  child.on("exit", (code, signal) => stop(signal ? 1 : (code ?? 1)));
+  child.on("exit", (status, signal) => stop(signal ? 1 : (status ?? 1)));
   return child;
 };
 
@@ -120,7 +138,7 @@ run(caddy, ["run", "--config", caddyfile, "--adapter", "caddyfile"], {
   HOME: process.env.HOME,
   WEB_UPSTREAM: DEV_UPSTREAM,
 });
-run("pnpm", ["exec", "turbo", "run", "dev"], {
+run("pnpm", ["exec", "turbo", "run", "dev", "dev:jobs"], {
   ...process.env,
   TURBO_TELEMETRY_DISABLED: "1",
   NEXT_TELEMETRY_DISABLED: "1",

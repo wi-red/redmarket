@@ -43,6 +43,7 @@ export function createEmailConsumer(deps: EmailConsumerDeps) {
       );
       throw error;
     }
+    deps.log.info({ recipient, template: job.template }, "email envoyé");
     return "sent";
   };
 }

@@ -25,6 +25,8 @@ Les deux peuvent tourner en même temps. `APP_URL` vaut l'URL de l'environnement
 
 ## Lancer
 - `pnpm dev` démarre PostgreSQL, les deux Redis et Mailpit (Docker rootless, ports liés à `127.0.0.1`), le Caddy de dev sur l'hôte, puis les applications en hot reload.
+- Une fois les conteneurs sains, `pnpm dev` applique les migrations avec le rôle migrator (verrou consultatif PostgreSQL : des migrations simultanées s'attendent) ; si elles échouent, il s'arrête avec un message clair sans lancer les applications. Il lance ensuite Caddy, web, api et api-jobs (les emails de dev sont consommés et envoyés à Mailpit).
+- SIGINT ou SIGTERM arrête Caddy et chaque application avec tout son groupe de processus (SIGKILL au bout de 10 s) : aucun processus orphelin ni port 3000, 3001 ou 8443 occupé.
 - `pnpm dev` ne demande jamais sudo. Il échoue avec un message clair si `caddy` est absent ou trop ancien, ou si le port 8443 est occupé.
 - Le Caddyfile de dev (`infra/caddy/Caddyfile.dev`) utilise `admin off`, `skip_install_trust`, `default_bind 127.0.0.1` et `auto_https disable_redirects` : pas d'API d'administration, pas d'installation automatique de la CA, écoute sur `127.0.0.1:8443` seulement, rien sur le port 80.
 - `pnpm dev` utilise le `caddy` du système, jamais un binaire du dépôt ou de `node_modules`, et affiche son chemin et sa version.

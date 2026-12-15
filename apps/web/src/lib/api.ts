@@ -4,8 +4,11 @@ export const API_PATHS = {
 } as const;
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  readonly status: number;
+
+  constructor(status: number) {
     super(`api_${status}`);
+    this.status = status;
   }
 }
 
