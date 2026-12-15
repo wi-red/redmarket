@@ -33,7 +33,7 @@ Aucune instruction n'a été trouvée dans un contenu tiers. Aucun site tiers n'
 | R-16 | Basse | ARCHITECTURE.md §8.4 ; docs/dev.md | DNS rebinding depuis le navigateur de dev vers Mailpit (`127.0.0.1:8025`), Next ou Fastify. | Consigner au §8.4 ; Next et Fastify refusent un `Host` inattendu en dev ; Mailpit avec `MP_UI_AUTH`. |
 | R-17 | Basse | deploiement.md « Serveur » | Un sudo `NOPASSWD` rend la règle inopérante. | Sudo avec mot de passe, journalisation sudo, socket Docker `root:root 660`, groupe `docker` vide (`getent group docker`). |
 | R-18 | Basse | ARCHITECTURE.md §8.1 ; docs/dev.md | La CA locale est une racine sans contrainte de nom. | Optionnel : racine générée avec `nameConstraints` (`permitted;DNS:redmarket.test`) et fournie à Caddy ; sinon garder la procédure de révocation. |
-| R-19 | Basse | ARCHITECTURE.md §8.3 ; audit-phase-0.md ; §7 Dev | §8.3 dit les permissions de l'assistant de code « proposées », alors qu'elles sont écrites (a96e938). N-05 n'est pas marqué remplacé. L'écart « dev proche de la prod » n'est pas noté. | Mettre à jour §8.3 ; noter N-05 remplacé dans audit-phase-0.md ; une phrase au §7 Dev sur l'écart compensé par l'e2e et la CI. |
+| R-19 | Basse | ARCHITECTURE.md §8.3 ; audit-phase-0.md ; §7 Dev | §8.3 dit les permissions de l'assistant de code « proposées », alors qu'elles sont déjà écrites dans la configuration de l'assistant. N-05 n'est pas marqué remplacé. L'écart « dev proche de la prod » n'est pas noté. | Mettre à jour §8.3 ; noter N-05 remplacé dans audit-phase-0.md ; une phrase au §7 Dev sur l'écart compensé par l'e2e et la CI. |
 
 ## Points vérifiés sans constat
 - Bind 127.0.0.1 en rootless : RootlessKit ouvre le socket côté hôte sur l'adresse demandée.
@@ -51,7 +51,7 @@ Aucun critique ; décisions correctement transcrites. R-01 (haute) dépend d'une
 ## Suivi des corrections (chef de projet, 2026-11-25)
 | ID | État |
 |---|---|
-| R-01 | Corrigé : documentation (ARCHITECTURE.md §8.3, §8.4 ; docs/dev.md) et règles `deny` de la configuration de l'assistant appliquées par l'utilisateur avec les règles de R-20 (commit cc4aa0a). Sandbox Bash non activé : risque résiduel au §8.4, test prévu en tâche 1.9 |
+| R-01 | Corrigé : documentation (ARCHITECTURE.md §8.3, §8.4 ; docs/dev.md) et règles `deny` de la configuration de l'assistant appliquées par l'utilisateur avec les règles de R-20. Sandbox Bash non activé : risque résiduel au §8.4, test prévu en tâche 1.9 |
 | R-02 à R-10 | Intégrés : ARCHITECTURE.md §3, §5.6, §7, §8.4 ; SUIVI.md 1.2, 1.4, 1.5, 1.7 ; deploiement.md |
 | R-11 à R-17, R-19 | Intégrés dans les mêmes documents |
 | R-18 | Optionnel, non retenu pour l'instant : procédure de révocation conservée (docs/dev.md) ; à reconsidérer si besoin |

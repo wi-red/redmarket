@@ -2,7 +2,7 @@
 
 Comparateur de prix de composants PC en temps réel : historique des prix, bons plans, alertes d'achat par email et Web Push, profil PC et conseiller d'upgrade IA.
 
-Projet personnel conçu **sécurité d'abord** : modèle de menaces écrit avant la première ligne de code, audit de sécurité à la fin de chaque phase, défenses vérifiées par des tests automatisés.
+Projet personnel conçu **sécurité d'abord** : modèle de menaces écrit avant la première ligne de code, audit de sécurité à la fin de chaque phase (celui de la Phase 1 reste à faire), défenses vérifiées par des tests automatisés.
 
 > **État : en développement, Phase 1 (socle) en cours.** L'authentification, l'API, la base de données et l'infrastructure fonctionnent et sont testées. Le scraping, les alertes, le profil PC et le conseiller IA arrivent dans les phases 2 à 5 ([roadmap](#roadmap)).
 
@@ -15,7 +15,7 @@ Projet personnel conçu **sécurité d'abord** : modèle de menaces écrit avant
 
 ## Sécurité
 
-Le modèle de menaces complet (actifs, attaquants, surfaces d'attaque, risques résiduels acceptés) est dans [docs/ARCHITECTURE.md §8](docs/ARCHITECTURE.md). Les audits sont dans [docs/securite/](docs/securite/).
+Le modèle de menaces complet (actifs, attaquants, surfaces d'attaque, risques résiduels acceptés) est dans [docs/ARCHITECTURE.md §8](docs/ARCHITECTURE.md). Les audits sont dans [docs/securite/](docs/securite/) : celui de la Phase 0 est terminé, **celui de fin de Phase 1 (tâche 1.8) reste à faire**. Le code actuel n'a donc pas encore passé son audit de phase.
 
 | Menace | Mesure | Vérifiée par |
 |---|---|---|
@@ -80,7 +80,7 @@ pnpm test:e2e
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Architecture, schéma, modèle de menaces, audit | Terminée |
-| 1 | Socle : monorepo, infra, auth, squelettes front et API, outillage sécurité | En cours (restent quelques vérifications et l'audit de phase) |
+| 1 | Socle : monorepo, infra, auth, squelettes front et API, outillage sécurité | En cours (restent quelques vérifications, la purge des comptes inactifs et l'audit de sécurité de fin de phase) |
 | 2 | Scraping (2-3 marchands + flux RSS Dealabs), normalisation, historique des prix | À faire |
 | 3 | Ordres d'achat et notifications | À faire |
 | 4 | Profil PC (saisie, import de rapports, script de détection) | À faire |
