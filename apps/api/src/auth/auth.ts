@@ -122,9 +122,15 @@ export function createAuth(deps: AuthDeps) {
   };
 
   const screenPassword = async (password: string, ip: string | undefined) => {
-    const result = await checkPassword(password, { fetchImpl: deps.fetchImpl });
+    let cause = "network";
+    const result = await checkPassword(password, {
+      fetchImpl: deps.fetchImpl,
+      onUnavailable: (value) => {
+        cause = value;
+      },
+    });
     if (result === "unavailable") {
-      log.warn("pwned passwords indisponible : inscription autorisée");
+      log.warn(`pwned passwords indisponible (${cause}) : inscription autorisée`);
       await recordEvent({ type: "password_check_unavailable", ip });
     }
     return result;

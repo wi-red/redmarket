@@ -4,7 +4,9 @@ export type PwnedResult = "compromised" | "clean" | "unavailable";
 
 export const PWNED_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 export const PWNED_TIMEOUT_MS = 3_000;
-export const PWNED_MAX_BYTES = 65_536;
+export const PWNED_MAX_BYTES = 1_048_576;
+
+export type PwnedFailure = "timeout" | "http_status" | "too_large" | "network";
 
 async function readLimited(response: Response, limit: number): Promise<string | undefined> {
   if (!response.body) {
@@ -35,6 +37,7 @@ export async function checkPassword(
     baseUrl?: string;
     timeoutMs?: number;
     maxBytes?: number;
+    onUnavailable?: (cause: PwnedFailure) => void;
   } = {},
 ): Promise<PwnedResult> {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -48,10 +51,12 @@ export async function checkPassword(
       signal: AbortSignal.timeout(options.timeoutMs ?? PWNED_TIMEOUT_MS),
     });
     if (!response.ok) {
+      options.onUnavailable?.("http_status");
       return "unavailable";
     }
     const text = await readLimited(response, options.maxBytes ?? PWNED_MAX_BYTES);
     if (text === undefined) {
+      options.onUnavailable?.("too_large");
       return "unavailable";
     }
     for (const line of text.split(/\r?\n/)) {
@@ -61,7 +66,11 @@ export async function checkPassword(
       }
     }
     return "clean";
-  } catch {
+  } catch (error) {
+    const name = (error as Error | undefined)?.name;
+    options.onUnavailable?.(
+      name === "TimeoutError" || name === "AbortError" ? "timeout" : "network",
+    );
     return "unavailable";
   }
 }

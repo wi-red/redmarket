@@ -7,6 +7,18 @@ import { checkPassword, PWNED_RANGE_URL } from "../src/auth/pwned.ts";
 const PASSWORD = "mot-de-passe-de-test-12";
 const HASH = createHash("sha1").update(PASSWORD).digest("hex").toUpperCase();
 
+function realisticBody(suffix: string | undefined, count = "1", lines = 2_700): string {
+  const rows: string[] = [];
+  for (let i = 0; i < lines; i++) {
+    const row = createHash("sha1").update(`filler-${i}`).digest("hex").toUpperCase().slice(5);
+    rows.push(`${row}:${i % 7 === 0 ? 0 : i + 1}`);
+  }
+  if (suffix) {
+    rows.splice(1_234, 0, `${suffix}:${count}`);
+  }
+  return `${rows.join("\r\n")}\r\n`;
+}
+
 describe("Pwned Passwords", () => {
   let server: Server;
   let baseUrl = "";
@@ -24,10 +36,18 @@ describe("Pwned Passwords", () => {
         response.end(`${HASH.slice(5)}:42\r\n0000000000000000000000000000000000A:3\r\n`);
       } else if (path.startsWith("/padded/")) {
         response.end(`${HASH.slice(5)}:0\r\n`);
+      } else if (path.startsWith("/real-pwned/")) {
+        response.end(realisticBody(HASH.slice(5), "42"));
+      } else if (path.startsWith("/real-clean/")) {
+        response.end(realisticBody(undefined));
+      } else if (path.startsWith("/real-padded/")) {
+        response.end(realisticBody(HASH.slice(5), "0"));
+      } else if (path.startsWith("/real-over/")) {
+        response.end(realisticBody(HASH.slice(5), "42", 30_000));
       } else if (path.startsWith("/slow/")) {
         setTimeout(() => response.end("x:1"), 1_000);
       } else if (path.startsWith("/huge/")) {
-        response.write("A".repeat(200_000));
+        response.write("A".repeat(1_500_000));
         response.end();
       } else if (path.startsWith("/redirect/")) {
         response.writeHead(302, { location: "/pwned/" });
@@ -54,6 +74,30 @@ describe("Pwned Passwords", () => {
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/clean/` })).toBe("clean");
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/pwned/` })).toBe("compromised");
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/padded/` })).toBe("clean");
+  });
+
+  it("traite une réponse réaliste de plus de 100 Ko", async () => {
+    expect(realisticBody(undefined).length).toBeGreaterThan(100_000);
+    expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/real-pwned/` })).toBe(
+      "compromised",
+    );
+    expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/real-clean/` })).toBe("clean");
+    expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/real-padded/` })).toBe("clean");
+  });
+
+  it("refuse une réponse au-delà de la limite de 1 Mio", async () => {
+    expect(realisticBody(HASH.slice(5), "42", 30_000).length).toBeGreaterThan(1_048_576);
+    expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/real-over/` })).toBe("unavailable");
+  });
+
+  it("indique la cause de l'échec ouvert", async () => {
+    const causes: string[] = [];
+    const onUnavailable = (cause: string) => causes.push(cause);
+    await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/slow/`, timeoutMs: 100, onUnavailable });
+    await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/boom/`, onUnavailable });
+    await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/huge/`, onUnavailable });
+    await checkPassword(PASSWORD, { baseUrl: "http://127.0.0.1:1/", onUnavailable });
+    expect(causes).toEqual(["timeout", "http_status", "too_large", "network"]);
   });
 
   it("n'envoie que le préfixe de 5 caractères et l'en-tête Add-Padding", async () => {
