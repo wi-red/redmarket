@@ -25,6 +25,7 @@
 		header_up -Forwarded
 		header_up -X-Real-Ip
 		header_up -X-Forwarded-Host
+		header_down -Strict-Transport-Security
 		header_down -x-middleware-*
 		header_down -x-nextjs-*
 	}
