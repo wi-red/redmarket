@@ -1,19 +1,17 @@
 # Suivi du projet RedMarket
 
-Dernière mise à jour : 2026-12-09.
+Dernière mise à jour : 2026-12-15.
 
 ## Reprise rapide
-- Règle : quand l'utilisateur envoie STOP, tout est mis en pause immédiatement (teammates arrêtés au point stable, aucune commande lancée) jusqu'à ce qu'il relance. Un seul teammate actif à la fois ; commits par petites étapes vérifiées.
-- Espace disque : prévenir l'utilisateur si l'espace libre sur `/home` descend sous 1,5 Go.
-- Phase en cours : **Phase 1**. Phase 0 validée par l'utilisateur le 2026-11-24 (audit docs/securite/audit-phase-0.md, aucun critique ni haut ouvert). Changement de conception dev rootless fait (tâche 0.7, docs/securite/revue-dev-rootless.md). Sandbox Bash non activé : risque résiduel au §8.4 d'ARCHITECTURE.md, tâche 1.9.
-- État : 1.1, 1.4, 1.5, 1.7 faites ; 1.2, 1.3, 1.6 commitées avec des points restants (voir En cours). Seule la stack de dev (`redmarket`) tourne ; le projet `redmarket-e2e` est supprimé à la fin de chaque `pnpm test:e2e`. Aucun teammate actif. Arbre de travail propre.
-- Points ouverts issus de 1.7 : premier run de la CI rootful (dépôt GitHub à créer, push soumis à l'accord de l'utilisateur) ; `apps/web/Dockerfile` copie les fichiers en `1000:1000` (modifiables par le processus), à durcir en propriété root, point pour l'audit de phase.
-- Espace disque : 1,7 Go libres le 2026-12-09 (seuil d'alerte 1,5 Go) ; cache de build Docker récupérable, seulement avec l'accord de l'utilisateur.
-- Publication (2026-12-09) : README racine ajouté ; historique scanné par gitleaks (38 commits, aucune fuite) ; lint, typecheck et 262 tests verts. Le push est fait par l'utilisateur (`git push` refusé aux agents).
-- Prochaine action : restes de 1.2 et 1.6 (contrôles avec les vraies apps, désormais possibles), 1.8, 1.9, puis audit securite de la Phase 1.
-- Prérequis machine (détail dans docs/dev.md) : Docker rootless avec le plugin compose, `gitleaks`, `caddy` ≥ 2.11 (service système non activé), `nss`, ligne `127.0.0.1 redmarket.test` dans `/etc/hosts`, pnpm 12.23.0, Node 26.13.1. Après le premier `pnpm dev` complet : import de `~/.local/share/caddy/pki/authorities/local/root.crt` par l'utilisateur avec `sudo trust anchor --store`, jamais `root.key`.
-- Réglages GitHub à faire par l'utilisateur quand le dépôt sera créé : protection de branche sur `main`, secret scanning avec push protection, Dependabot activé.
-- Références : docs/ARCHITECTURE.md, docs/deploiement.md, docs/sources.md, docs/dependances.md, docs/securite/.
+
+- Règle : STOP met tout en pause immédiatement (teammate arrêté au point stable, aucune commande lancée) jusqu'à la relance de l'utilisateur.
+- Phase en cours : **Phase 1**. Phase 0 validée le 2026-11-24.
+- Fait : 1.1, 1.3, 1.4, 1.5, 1.7, 1.11 (détail dans docs/SUIVI-archive.md, à ne lire qu'en cas de besoin).
+- Reste, dans l'ordre : 1.2 et 1.6 (contrôles avec les vraies apps), 1.9, 1.10, 1.12, puis l'audit 1.8 en dernier.
+- Dépôt public : `wi-red/redmarket`. Les agents commitent en local, l'utilisateur pousse et fusionne les PR. CI verte sur `main` le 2026-12-09.
+- Espace disque : prévenir l'utilisateur si l'espace libre sur `/home` descend sous 5 Go (85 Go le 2026-12-15).
+- Réglages GitHub à confirmer par l'utilisateur : protection de branche sur `main`, secret scanning avec push protection.
+- Références : docs/ARCHITECTURE.md (chaque teammate ne lit que les sections citées dans son prompt), docs/dev.md, docs/deploiement.md, docs/sources.md, docs/dependances.md, docs/securite/.
 
 ## Objectifs
 - Comparer en temps réel les prix de composants PC sur plusieurs marchands, avec historique et badges de bons plans.
@@ -60,7 +58,7 @@ Dernière mise à jour : 2026-12-09.
 | 2026-11-25 | Délais : 3 jours pour Dependabot, 1440 minutes pour pnpm ; `minimumReleaseAgeExclude` seulement pour un correctif de sécurité urgent, justifié dans docs/dependances.md |
 | 2026-11-25 | Mentions légales : édition à titre non professionnel, éditeur anonyme (LCEN art. 1-1, II), identité de l'hébergeur seule (hébergeur à choisir) ; case bloquante dans docs/deploiement.md |
 | 2026-11-25 | `init-env.mjs` refuse de s'exécuter sans fichier cible (jamais de secrets sur la sortie standard) ; volumes de test d'infra supprimés avec l'accord de l'utilisateur |
-| 2026-11-25 | Au plus 2 teammates actifs en même temps (quota) |
+| 2026-12-15 | Un seul teammate actif à la fois ; les teammates ne lisent que les sections d'ARCHITECTURE.md utiles à leur tâche ; historique des tâches terminées dans docs/SUIVI-archive.md (quota) |
 | 2026-11-25 | Better Auth ne valide pas `callbackURL` sur tous les endpoints : contrôle propre dans un hook `before` (chemin relatif sans `//` ni `\\`, ou origine exacte d'`APP_URL`) pour `callbackURL`, `newUserCallbackURL`, `errorCallbackURL`, `redirectTo` ; image refusée à l'inscription que l'email existe ou non |
 | 2026-11-25 | `trustProxy` = IP exactes de `web` et `caddy` (dev : `127.0.0.1`), jamais un sous-réseau ; clé privée de la CA locale de Caddy ajoutée au modèle de menaces |
 | 2026-11-25 | `E2E_DIAGNOSTICS=1` et `SMTP_REQUIRE_TLS=false` refusés par la validation d'env si `new URL(APP_URL).hostname` ne finit pas par `.test` (jamais sur la chaîne entière, `isTestHostname` testé directement) ; `api-jobs` en production en e2e avec `SMTP_REQUIRE_TLS=false` pour Mailpit ; `check-compose` interdit ces deux valeurs en prod ; Mailpit sur `data` et `e2e-clients` en e2e seulement |
@@ -69,7 +67,7 @@ Dernière mise à jour : 2026-12-09.
 | Phase | Contenu | Équipe | État |
 |---|---|---|---|
 | 0 | Architecture, schéma, stack, menaces, découpage | chef de projet seul + audit securite | Validée le 2026-11-24 |
-| 1 | Monorepo, Docker Compose, schéma BDD, auth, squelettes front et API, outillage sécurité | infra, back, front | À faire |
+| 1 | Monorepo, Docker Compose, schéma BDD, auth, squelettes front et API, outillage sécurité | infra, back, front | En cours |
 | 2 | Revue des sources, scraping MVP (2-3 marchands + Dealabs RSS), normalisation, historique, pages produit | scraping, back, front | À faire |
 | 3 | Ordres d'achat et notifications | back, alertes, front | À faire |
 | 4 | Profil PC (saisie, import, puis script) | back, front | À faire |
@@ -88,33 +86,17 @@ Règle pour tous les teammates : travail sur fixtures enregistrées, pas de page
 
 | # | Tâche | Qui |
 |---|---|---|
-| 1.2 | `infra/compose.yaml` (réseaux `edge`/`app`/`data` interne/`egress`, IP fixes de `web` et `caddy`, non-root, `no-new-privileges`, `cap_drop`, healthchecks, rotation des logs, `redis` + `redis-ratelimit` avec mots de passe et ACL, Caddy seul publié, services `migrate` et `api-jobs`), `compose.dev.yaml` (Docker rootless : PostgreSQL, Redis et Mailpit publiés sur 127.0.0.1 uniquement, aucun Caddy en conteneur), `compose.e2e.yaml` (Caddy e2e écoutant sur 8444 et publié sur `127.0.0.1:8444`, réseau `e2e-clients` (caddy + clients de test + API Mailpit) en double pile avec un /64 ULA, alias `redmarket.test` sur ce réseau, IP fixes de `web`, `caddy` et des clients de test), `ip_range` dynamique hors des IP fixes sur `edge` et `app`, service one-shot `ca-export` et volume `e2e_ca_public` (`root.crt` seul), Mailpit e2e sur `data` et `e2e-clients` sans publication, blocs Caddy communs (sans trusted_proxies, HSTS, suppression de `x-rm-client-ip` et `x-middleware-subrequest`, remplacement de XFF, filtre de log retirant `token`, amont `web` par IPv4 fixe) importés par `caddy/Caddyfile` (prod, `admin off`) `caddy/Caddyfile.dev` (hôte : `default_bind 127.0.0.1`, `https_port 8443`, `https://redmarket.test:8443`, `tls internal`, `admin off`, `skip_install_trust`, `auto_https disable_redirects`, aucun bloc `http://`, stockage par défaut) et `caddy/Caddyfile.e2e` (`admin off`, `skip_install_trust`, `auto_https disable_redirects`, `https_port 8444`, `tls internal`), lancement du Caddy de dev par `pnpm dev` (`infra/scripts/` : `caddy` résolu hors du dépôt sans `node_modules/.bin`, chemin et version affichés, version ≥ 2.11, port libre, `caddy run` arrêté par signal, jamais de sudo), Mailpit de dev avec `MP_UI_AUTH`, script de vérification (Caddyfile de prod sans `tls internal`, `local_certs` ni `admin` actif ; aucun Mailpit en prod ; IP de `trustProxy` = IP de `caddy` et `web`), `postgres/init.sh` (rôles migrator/api/scraper/alerts depuis l'environnement, `pg_trgm`, `citext`), génération des ACL Redis, script de vérification de `docker compose config` | infra |
-| 1.3 | gitleaks en pre-commit (`.githooks/`, `core.hooksPath`) ; CI GitHub Actions (frozen-lockfile, typecheck, lint, tests, `pnpm audit --audit-level=high`, semgrep, gitleaks `fetch-depth: 0`, zizmor ou actionlint, vérification compose) avec `permissions: {}` au niveau workflow, `persist-credentials: false`, actions épinglées par SHA, aucun `pull_request_target` ni `workflow_run` ; `.github/dependabot.yml` (npm, github-actions, docker, `cooldown` 3 j) ; `.github/CODEOWNERS` sur `.github/`, `infra/`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` | infra |
-| 1.6 | `apps/web` : thème sombre, rewrites `/api/*`, CSP complète avec nonce, HSTS, nosniff, Referrer-Policy (`no-referrer` sur les pages à jeton), `Permissions-Policy`, `images.unoptimized`, pages inscription, connexion, vérification, mot de passe oublié, compte (export, suppression, changement d'email et de mot de passe), `/confidentialite`, `/mentions-legales`, client Better Auth | front |
+| 1.2 | Restes : contrôles avec les vraies apps (`pnpm dev` complet, sans sudo ; `ss -ltnp` ne montre que `127.0.0.1:8443` pour caddy ; Fastify injoignable depuis l'hôte en e2e ; dev et e2e en même temps sans conflit). Énoncé et critères complets dans l'archive | infra |
+| 1.6 | Restes : parcours réels à travers Caddy et l'API, en-têtes des pages, des 404 et 500 et de `/api/*`, rendu navigateur avec la CSP de prod (`style-src` à nonce) ; mentions légales (hébergeur à choisir, case bloquante de docs/deploiement.md) ; formulaires sans `method` : un envoi avant hydratation partirait en GET avec le mot de passe dans l'URL (à reproduire et corriger) | front |
 | 1.9 | Tester le sandbox Bash de l'assistant de code avec restriction de lecture sur `~/.local/share/caddy/**`, `~/.local/share/docker/volumes/**` et les fichiers `.env`, sans casser Docker rootless (socket `$XDG_RUNTIME_DIR/docker.sock`), pnpm (store, `minimumReleaseAge`), turbo ni `pnpm dev` ; proposition de configuration à l'utilisateur, qui l'applique lui-même dans la configuration de l'assistant ; si le sandbox est retenu, mise à jour du §8.4 | chef de projet + vous |
 | 1.10 | Purge des comptes inactifs depuis 3 ans avec email de préavis (§8.5), non implémentée en 1.5 ; test de l'aller-retour OAuth avec un fournisseur simulé | back |
+| 1.12 | Course entre `packages/db` et `apps/api` qui migrent la même base de test en parallèle (échec aléatoire de la CI, vu sur la PR Mailpit) : verrou consultatif PostgreSQL dans `runMigrations`, test de deux migrations concurrentes | back |
 | 1.8 | Audit securite Phase 1 → docs/securite/audit-phase-1.md, corrections critiques/hautes | securite |
 
-Ordre : étape 1 = 1.1 (infra). 1.9 à tout moment, avant la fin de la Phase 1. Étape 2 = 1.2 + 1.3 (infra), 1.4 puis 1.5 (back), 1.6 (front) en parallèle. Étape 3 = 1.7 (infra). Étape 4 = 1.8.
+Ordre : 1.2 et 1.6, puis 1.9, 1.10 et 1.12, et 1.8 en dernier.
 
 Critères de fin Phase 1 :
-- **1.1** : `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck` passent ; un import de `packages/db` dans `apps/web` fait échouer le lint ; une dépendance avec script de build non approuvé fait échouer l'installation.
-- **1.2** : le script de vérification confirme sur `docker compose config` (prod) un seul service avec `ports:` (Caddy) et `data` en `internal: true` ; Redis refuse une commande sans authentification ; un utilisateur ACL ne peut pas exécuter `FLUSHALL` ni `CONFIG` ; aucun mot de passe dans `infra/` (gitleaks) ; `web` et `caddy` ont une IP fixe et `trustProxy` ne contient que ces deux adresses exactes ; en dev (Docker rootless), Caddy sur l'hôte écoute sur `127.0.0.1:8443` uniquement (aucune écoute sur 80 ni sur une adresse non loopback), sert `https://redmarket.test:8443` et joint Next sur `127.0.0.1:3000` ; le Caddyfile de dev contient `admin off`, `skip_install_trust` et `default_bind 127.0.0.1` ; `ss -ltnp` ne montre que `127.0.0.1:8443` pour caddy (rien sur 80, 443 ni 2019) ; un binaire `caddy` placé dans `node_modules/.bin` n'est pas exécuté ; `pnpm dev` démarre tout sans sudo et échoue avec un message clair si `caddy` est absent ou si 8443 est occupé ; aucun service de `compose.dev.yaml` ne publie sur une autre adresse que `127.0.0.1` ; Fastify injoignable depuis l'hôte en e2e ; Caddy e2e publié sur `127.0.0.1:8444` seulement ; dev et e2e démarrent en même temps sans conflit.
-- **1.3** : le hook bloque un faux secret ; workflow valide (zizmor/actionlint sans erreur) ; la CI échoue sur une vulnérabilité haute simulée.
-- **1.4** : le schéma d'env refuse pour `trustProxy` toute valeur autre que 1 à 2 IP littérales (`true`, sous-réseau, intervalle, nom d'hôte refusés ; `127.0.0.1` refusé en production) ; migrations appliquées par `redmarket_migrator` ; `redmarket_api` ne peut pas faire `CREATE TABLE` ni `ALTER` ; `redmarket_scraper` ne peut pas lire `account`, `session`, `user`, `verification` ; `Victime@x` et `victime@x` ne peuvent pas coexister ; `safeText` retire CR/LF, U+202E et caractères de largeur nulle.
-- **1.5** :
-  - CSRF : POST cross-site refusé ; `Sec-Fetch-Site: same-site` refusé ; `Origin: null` refusé ; appliqué aussi à `/api/auth/*`.
-  - Énumération : réponses identiques (statut et corps) pour un email existant ou non à l'inscription, au reset, au changement d'email et à la connexion (hash factice si email inconnu) ; aucun envoi SMTP dans le chemin de requête (SMTP simulé avec 2 s de latence : la réponse HTTP reste sous 500 ms) ; test de timing avec marge large (écart médian sur 30 requêtes inférieur à 200 ms), non bloquant s'il devient instable.
-  - Rate limiting : rotation d'adresses dans un même /64 bloquée ; 4e email vers la même adresse en 1 h non envoyé (limite appliquée par le consommateur `api-jobs`) ; 11e échec de connexion sur un compte freiné ; compteurs par destinataire et par compte présents dans `redis` et absents de `redis-ratelimit` ; un échec de connexion sur un email inconnu ne crée aucune clé dans `redis` ; `x-rm-client-ip` envoyé par le client écrasé ; IP absente → 400 ; `redis-ratelimit` coupé → 503 ; tests du plugin `client-ip` (`fastify.inject`) : deux adresses du même /64 donnent la même clé, deux /64 voisins deux clés distinctes, IPv4 mappée, `fe80::` et `::1` traités ; chaque valeur de `trustProxy` invalide fait échouer le démarrage.
-  - Origines : `useSecureCookies: true` partout ; `trustedOrigins = [APP_URL]` sans `localhost` ; POST depuis `https://redmarket.test:8444` vers l'API de dev (8443) refusé ; Fastify refuse un `Host` inattendu.
-  - Redirections : open redirect refusé pour chaque paramètre (`https://evil`, `//evil`, `/\evil`, `https://app.evil`).
-  - Sessions : cookie différent avant et après connexion ; session invalide en base après déconnexion ; session de plus de 30 jours refusée ; cookie sans attribut `Domain` ; une ligne `session` seule ne permet pas de forger un cookie valide (signature vérifiée), sinon signalé.
-  - Jetons : liens de vérification et de changement d'email rejoués refusés (empreinte consommée dans `email_token_use`) ; plugin `bearer` absent de la configuration ; identifiants de `verification` stockés hachés ; reset révoque toutes les sessions et fixe `emailVerified` ; `changePassword` révoque les autres sessions.
-  - OAuth : jetons OAuth null en base ; liaison sur compte non vérifié supprime le mot de passe et révoque les sessions ; `allowDifferentEmails` refusé.
-  - Compte : suppression sans confirmation refusée ; cascade vérifiée sur toutes les tables ; export sans `password`, jeton ni `ip_hash` ; IDOR sur `/api/me` impossible ; `name` hors règles refusé et absent des emails.
-  - Données : `security_event` ne contient ni email ni jeton ; `.env.example` contient exactement les clés du schéma d'env.
 - **1.6** : rewrite vers Fastify sur `127.0.0.1` (jamais `localhost`) ; `allowedDevOrigins: ["redmarket.test"]` en dev seulement ; build OK ; en-têtes présents sur les pages, les pages 404 et 500 et les réponses `/api/*` ; aucun `dangerouslySetInnerHTML` ; aucune autorisation dans le middleware ; pages RGPD accessibles depuis l'inscription.
-- **1.7** : `pnpm test:e2e` vert avec : `Origin` et `Sec-Fetch-Site` transmis jusqu'à Fastify ; POST cross-site refusé ; `X-Forwarded-For` forgé et `x-rm-client-ip` forgé à travers Caddy sans effet sur le rate limiting ; deux clients e2e d'IP distinctes passant par Caddy puis Next donnent deux `request.ip` différents, égaux à leurs IP réelles (jamais l'IP d'une passerelle Docker ni de RootlessKit), et le blocage de l'un ne bloque pas l'autre ; deux clients IPv6 d'adresses différentes dans le même /64 partagent le même compteur ; aucune IP de client de test ne figure dans `trustProxy` ; chaque test vérifie d'abord que `request.ip` vaut l'IP attendue du client ; aucun fichier `*.key` dans le conteneur Playwright ; `web` et `api` injoignables depuis `e2e-clients` ; grep CI sans `ignoreHTTPSErrors` ni `--ignore-certificate-errors` ; les mêmes tests passent en CI (rootful) ; parcours inscription → vérification (Mailpit) → connexion → déconnexion ; attributs du cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, préfixe).
 
 **Phase 2 : scraping MVP**
 
@@ -182,26 +164,4 @@ Critères de fin Phase 5 :
 - **5.4** : sortie du LLM affichée en texte uniquement ; fournisseur ajouté à `/confidentialite`.
 
 ### En cours
-| # | Tâche | Qui |
-|---|---|---|
-| 1.2 | Compose, Caddy, Postgres, Redis, `pnpm dev` : commité, vérifié sur conteneurs réels avec un faux `web` ; restent les contrôles avec les vraies apps (Fastify injoignable depuis l'hôte et `e2e-clients`, `pnpm dev` complet) | infra (Sonnet) |
-| 1.3 | gitleaks (hook actif), CI (5 jobs), Dependabot, CODEOWNERS : commité ; actionlint et zizmor sans erreur, audit bloquant démontré ; CODEOWNERS `@wi-red` et correctif semgrep de `templates.ts` faits ; reste : première exécution sur GitHub | infra (Sonnet) |
-| 1.6 | `apps/web` : code commité (lint, typecheck, 23 tests, build OK) ; restent les vérifications avec l'API et Caddy (parcours réels, CSRF à travers la rewrite, en-têtes `/api/*` et page 500, rendu navigateur avec la CSP de prod, `style-src` à nonce) et les mentions légales (décision du 2026-11-25 : éditeur anonyme, hébergeur à choisir) | front (Sonnet) |
-
-
-### Fait
-| # | Tâche | Qui | Date |
-|---|---|---|---|
-| 0.1 | Stack, arborescence, schéma BDD, flux d'auth, modèle de menaces (docs/ARCHITECTURE.md) | chef de projet | 2026-11-24 |
-| 0.2 | SUIVI, deploiement, sources, dependances ; règles de sécurité ajoutées à CONVENTIONS.md ; BRIEF mis à jour (Better Auth) | chef de projet | 2026-11-24 |
-| 0.3 | Audit securite Phase 0 (docs/securite/audit-phase-0.md) et intégration des 28 correctifs dans les documents | securite + chef de projet | 2026-11-24 |
-| 0.4 | Contre-vérification securite (8 nouveaux points N-01 à N-08), corrections et vérification finale | securite + chef de projet | 2026-11-24 |
-| 0.5 | Relecture des documents et validation de la Phase 0 | vous | 2026-11-24 |
-| 1.4 | `packages/db`, `packages/shared` : schéma, migrations 0000 à 0002, droits par rôle, env, `safeText`. 27 tests sur base réelle et 57 unitaires verts, rejoués par le chef de projet | back | 2026-11-25 |
-| 1.5 | `apps/api`, `packages/queue` : Fastify, Better Auth, `api-jobs`, `notify.email`. 135 tests (dont 58 d'intégration sur PostgreSQL et Redis réels) verts, rejoués par le chef de projet ; image Docker contrôlée. Limites acceptées : aller-retour OAuth complet non testé (hooks et configuration testés ; à couvrir par un fournisseur simulé en e2e), arrêt de `redis-ratelimit` simulé par un port fermé, SMTP simulé (Mailpit en 1.7), démarrage du serveur avec `TRUST_PROXY` invalide vérifié dans l'image mais sans test automatisé | back | 2026-11-25 |
-| 1.1 | Racine du monorepo : `package.json` (pnpm 12.23.0, Node 26, scripts), `pnpm-workspace.yaml` (`minimumReleaseAge` 1440, `strictDepBuilds`, `onlyBuiltDependencies: []`, `trustPolicy: no-downgrade`, `engineStrict`, `saveExact`), `turbo.json`, `biome.json` + `packages/config` (tsconfig, `biome.base.json`, `noRestrictedImports` sur `apps/web`), `.nvmrc`, `.env.example`, `.gitignore`, `.dockerignore`, `.editorconfig`. Critères vérifiés par le chef de projet (install figée, lint, typecheck, import interdit refusé, build non approuvé refusé, gitleaks) | infra | 2026-11-25 |
-| 0.7 | Changement de conception dev rootless (ARCHITECTURE §3, §5.1, §5.5, §5.6, §7, §8 ; CONVENTIONS.md ; deploiement.md ; 1.2, 1.4, 1.5, 1.6, 1.7 ; docs/dev.md), revue securite (docs/securite/revue-dev-rootless.md) et corrections intégrées ; R-01/R-20 appliqués dans la configuration de l'assistant par vous (cc4aa0a) | chef de projet + securite + vous | 2026-11-25 |
-| 1.11 | Préparation de la publication : README racine, scan gitleaks de l'historique, vérifications lint/typecheck/tests | chef de projet | 2026-12-09 |
-| 0.6 | Permissions de l'assistant de code du projet (N-08) dans la configuration de l'assistant : deny (lecture de `.env`, `.env.local`, la configuration locale de l'assistant, `~/.ssh/**` ; `git push`) et ask (WebFetch, WebSearch) | vous | 2026-11-25 |
-
-| 1.7 | `pnpm test:e2e` : 28 tests Playwright via Caddy → Next → Fastify (chaîne d'IP IPv4/IPv6, CSRF, rate limit, isolation réseau, parcours inscription → Mailpit → connexion → déconnexion, attributs du cookie) ; `/api/_e2e/echo` derrière `E2E_DIAGNOSTICS` ; `SMTP_REQUIRE_TLS` ; job CI e2e. Rejoué par le chef de projet. Limites connues : chemin TLS SMTP réel vers Resend non couvert par l'e2e (Mailpit sans TLS, `requireTLS` prouvé par test unitaire) ; CI rootful pas encore exécutée | infra, back, front | 2026-11-25 |
+(aucune)
