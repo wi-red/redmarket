@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { StatusAlert } from "./status-alert";
@@ -34,7 +35,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field id="email" label="Email" type="email" autoComplete="email" required maxLength={254} />
       <Field
         id="password"
@@ -52,6 +53,6 @@ export function SignInForm() {
         <Link href="/mot-de-passe-oublie">Mot de passe oublié</Link>
         <Link href="/inscription">Créer un compte</Link>
       </div>
-    </form>
+    </SecureForm>
   );
 }

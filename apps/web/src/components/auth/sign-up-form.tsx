@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { emailSchema, firstError, nameSchema, passwordSchema } from "@/lib/validation";
@@ -47,7 +48,7 @@ export function SignUpForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field id="name" label="Nom" autoComplete="nickname" required maxLength={50} />
       <Field id="email" label="Email" type="email" autoComplete="email" required maxLength={254} />
       <Field
@@ -73,6 +74,6 @@ export function SignUpForm() {
       <p className="text-sm text-zinc-400">
         Déjà inscrit ? <Link href="/connexion">Se connecter</Link>
       </p>
-    </form>
+    </SecureForm>
   );
 }

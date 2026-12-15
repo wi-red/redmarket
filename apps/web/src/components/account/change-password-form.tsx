@@ -5,6 +5,7 @@ import { StatusAlert } from "@/components/auth/status-alert";
 import { useFormState } from "@/components/auth/use-form-state";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { firstError, passwordSchema } from "@/lib/validation";
@@ -41,7 +42,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field
         id="currentPassword"
         label="Mot de passe actuel"
@@ -63,6 +64,6 @@ export function ChangePasswordForm() {
       <Button type="submit" disabled={pending}>
         Changer de mot de passe
       </Button>
-    </form>
+    </SecureForm>
   );
 }

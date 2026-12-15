@@ -5,6 +5,7 @@ import { StatusAlert } from "@/components/auth/status-alert";
 import { useFormState } from "@/components/auth/use-form-state";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 
@@ -34,7 +35,7 @@ export function DeleteAccountForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <p className="text-sm text-zinc-400">
         La suppression efface votre compte et toutes vos données. Elle doit être confirmée par
         email.
@@ -50,6 +51,6 @@ export function DeleteAccountForm() {
       <Button type="submit" variant="danger" disabled={pending}>
         Supprimer mon compte
       </Button>
-    </form>
+    </SecureForm>
   );
 }

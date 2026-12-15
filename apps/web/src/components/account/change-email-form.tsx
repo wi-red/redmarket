@@ -5,6 +5,7 @@ import { StatusAlert } from "@/components/auth/status-alert";
 import { useFormState } from "@/components/auth/use-form-state";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { emailSchema, firstError } from "@/lib/validation";
@@ -38,7 +39,7 @@ export function ChangeEmailForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field
         id="newEmail"
         label="Nouvelle adresse"
@@ -51,6 +52,6 @@ export function ChangeEmailForm() {
       <Button type="submit" disabled={pending}>
         Changer d'email
       </Button>
-    </form>
+    </SecureForm>
   );
 }

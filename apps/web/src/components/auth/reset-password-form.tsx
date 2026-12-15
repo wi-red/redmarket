@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { firstError, passwordSchema } from "@/lib/validation";
@@ -51,7 +52,7 @@ export function ResetPasswordForm() {
     );
   }
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field
         id="password"
         label="Nouveau mot de passe (12 caractères minimum)"
@@ -65,6 +66,6 @@ export function ResetPasswordForm() {
       <Button type="submit" disabled={pending || !token}>
         Changer le mot de passe
       </Button>
-    </form>
+    </SecureForm>
   );
 }

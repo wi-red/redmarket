@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES } from "@/lib/messages";
 import { emailSchema, firstError } from "@/lib/validation";
@@ -33,7 +34,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <Field id="email" label="Email" type="email" autoComplete="email" required maxLength={254} />
       <StatusAlert status={status} />
       <Button type="submit" disabled={pending}>
@@ -42,6 +43,6 @@ export function ForgotPasswordForm() {
       <Link href="/connexion" className="text-sm">
         Retour à la connexion
       </Link>
-    </form>
+    </SecureForm>
   );
 }

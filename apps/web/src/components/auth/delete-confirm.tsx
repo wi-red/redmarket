@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { API_PATHS, ApiError, apiGet, apiPost } from "@/lib/api";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { useUrlToken } from "@/lib/use-url-token";
@@ -44,7 +45,7 @@ export function DeleteConfirm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
       <p className="text-sm text-zinc-300">
         Cette action supprime définitivement votre compte et toutes vos données.
       </p>
@@ -64,6 +65,6 @@ export function DeleteConfirm() {
       <Link href="/compte" className="text-sm">
         Annuler
       </Link>
-    </form>
+    </SecureForm>
   );
 }

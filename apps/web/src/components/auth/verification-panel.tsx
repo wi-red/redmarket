@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { SecureForm } from "@/components/ui/secure-form";
 import { authClient } from "@/lib/auth-client";
 import { MESSAGES, messageForStatus } from "@/lib/messages";
 import { useUrlToken } from "@/lib/use-url-token";
@@ -43,7 +44,7 @@ export function VerificationPanel() {
       <p className="text-sm text-zinc-300">
         Vérifiez votre boîte mail et ouvrez le lien de confirmation pour activer votre compte.
       </p>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+      <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
         <Field
           id="email"
           label="Email"
@@ -56,7 +57,7 @@ export function VerificationPanel() {
         <Button type="submit" variant="secondary" disabled={pending}>
           Renvoyer l'email
         </Button>
-      </form>
+      </SecureForm>
       <Link href="/connexion">Se connecter</Link>
     </div>
   );
