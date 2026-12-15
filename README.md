@@ -11,7 +11,7 @@ Projet personnel conçu **sécurité d'abord** : modèle de menaces écrit avant
 - Inscription, vérification d'email, connexion, déconnexion, mot de passe oublié, changement d'email et de mot de passe, export et suppression du compte (RGPD).
 - API Fastify derrière Next.js et Caddy, base PostgreSQL avec un rôle par service, files Redis/BullMQ pour l'envoi d'emails.
 - Environnements dev, e2e et prod en Docker Compose, CI GitHub Actions.
-- **262 tests** unitaires et d'intégration (sur PostgreSQL et Redis réels) et **28 tests e2e** Playwright qui passent par toute la chaîne Caddy → Next → Fastify.
+- **273 tests** unitaires et d'intégration (sur PostgreSQL et Redis réels) et **53 tests e2e** Playwright qui passent par toute la chaîne Caddy → Next → Fastify.
 
 ## Sécurité
 
