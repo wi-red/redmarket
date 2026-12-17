@@ -6,8 +6,8 @@ Dernière mise à jour : 2026-12-15.
 
 - Règle : STOP met tout en pause immédiatement (teammate arrêté au point stable, aucune commande lancée) jusqu'à la relance de l'utilisateur.
 - Phase en cours : **Phase 1**. Phase 0 validée le 2026-11-24.
-- Fait : 1.1 à 1.7 (sauf l'hébergeur des mentions légales), 1.11, 1.12 (détail dans docs/SUIVI-archive.md, à ne lire qu'en cas de besoin).
-- Reste, dans l'ordre : 1.13, 1.9, 1.10, puis l'audit 1.8 en dernier.
+- Fait : 1.1 à 1.7 (sauf l'hébergeur des mentions légales), 1.11, 1.12, 1.13 (détail dans docs/SUIVI-archive.md, à ne lire qu'en cas de besoin).
+- Reste, dans l'ordre : 1.9, 1.10, puis l'audit 1.8 en dernier.
 - Dépôt public : `wi-red/redmarket`. Les agents commitent en local, l'utilisateur pousse et fusionne les PR. CI verte sur `main` le 2026-12-09.
 - Espace disque : prévenir l'utilisateur si l'espace libre sur `/home` descend sous 5 Go (85 Go le 2026-12-15).
 - Réglages GitHub à confirmer par l'utilisateur : protection de branche sur `main`, secret scanning avec push protection.
@@ -88,11 +88,10 @@ Règle pour tous les teammates : travail sur fixtures enregistrées, pas de page
 |---|---|---|
 | 1.6 | Reste : mentions légales, identité de l'hébergeur à compléter quand il sera choisi (case bloquante de docs/deploiement.md, sans effet sur la suite) | vous + front |
 | 1.9 | Tester le sandbox Bash de l'assistant de code avec restriction de lecture sur `~/.local/share/caddy/**`, `~/.local/share/docker/volumes/**` et les fichiers `.env`, sans casser Docker rootless (socket `$XDG_RUNTIME_DIR/docker.sock`), pnpm (store, `minimumReleaseAge`), turbo ni `pnpm dev` ; proposition de configuration à l'utilisateur, qui l'applique lui-même dans la configuration de l'assistant ; si le sandbox est retenu, mise à jour du §8.4 | chef de projet + vous |
-| 1.13 | Pwned Passwords en CI : réponse réelle enregistrée comme fixture des tests unitaires ; e2e sans sortie Internet pour `api` et `api-jobs` (réseaux internes), contrôlé par `check-compose` | back |
 | 1.10 | Purge des comptes inactifs depuis 3 ans avec email de préavis (§8.5), non implémentée en 1.5 ; test de l'aller-retour OAuth avec un fournisseur simulé | back |
 | 1.8 | Audit securite Phase 1 → docs/securite/audit-phase-1.md, corrections critiques/hautes | securite |
 
-Ordre : 1.13, 1.9, 1.10, et 1.8 en dernier.
+Ordre : 1.9, 1.10, et 1.8 en dernier.
 
 **Phase 2 : scraping MVP**
 

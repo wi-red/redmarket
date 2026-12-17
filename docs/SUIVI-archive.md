@@ -22,6 +22,7 @@ Historique des tâches terminées, sorti de docs/SUIVI.md. À ne lire que pour r
 | 1.6 | Formulaires : sans `method`, un envoi avant hydratation mettait le mot de passe dans l'URL et les journaux de Caddy ; corrigé (`SecureForm` en `method="post"`, envoi bloqué avant hydratation), e2e des deux cas. CSP de prod sans `unsafe-inline`, en-têtes et parcours compte testés en e2e ; page 500 vérifiée à la main ; image web en propriété root | front | 2026-12-15 |
 | 1.12 | Verrou consultatif autour des migrations, test de migrations simultanées | back | 2026-12-15 |
 | — | Pwned Passwords : la limite de 64 Ko rejetait toutes les réponses réelles (79 à 105 Ko), aucun mot de passe compromis n'était refusé ; limite à 1 Mio, cause d'indisponibilité journalisée | back | 2026-12-15 |
+| 1.13 | Réponse réelle de Pwned Passwords enregistrée en fixture, garde réseau dans les tests de l'API, e2e sans sortie Internet pour `api` et `api-jobs` (contrôlé par `check-compose`), file de test isolée du dev | back | 2026-12-17 |
 
 ## Énoncés des tâches 1.2 et 1.3
 | # | Tâche | Qui |
