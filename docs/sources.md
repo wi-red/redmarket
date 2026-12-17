@@ -1,7 +1,7 @@
 # Sources de données RedMarket
 
 ## Règles (décision de l'utilisateur, 2026-12-17)
-- Pages publiques uniquement, sans compte ; quelques requêtes par heure et par site ; User-Agent honnête avec lien vers le dépôt ; robots.txt respecté.
+- Pages publiques uniquement, sans compte ; une requête toutes les 15 à 20 s au plus par site (décision du 2026-12-17, remplace « quelques requêtes par heure ») ; User-Agent honnête avec lien vers le dépôt ; robots.txt respecté.
 - Aucun contournement de protection (captcha, anti-robot, Cloudflare, DataDome) : un site qui bloque est désactivé automatiquement et abandonné.
 - Les CGU ne sont plus un critère d'exclusion.
 - Flux d'affiliation préféré au scraping quand il existe.
