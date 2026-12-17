@@ -7,7 +7,7 @@ Dernière mise à jour : 2026-12-17.
 - Règle : STOP met tout en pause immédiatement jusqu'à la relance de l'utilisateur.
 - Méthode (2026-12-17) : un seul agent code à la fois ; pas de nouvelle règle ni de nouvel outil de CI sans accord de l'utilisateur ; tests sur ce qui compte ; on ne documente que les décisions qui changent quelque chose pour l'utilisateur.
 - Socle (Phase 1) clos : comptes email + mot de passe complets et testés, CI verte. Détail dans docs/SUIVI-archive.md.
-- Étape 1 livrée (2026-12-17) : 8 marchands + Dealabs. En attente du choix de l'utilisateur pour la suite (pagination des listes E1.10 proposée en premier).
+- Étape 1 livrée (2026-12-17). En cours : suite demandée par l'utilisateur, des petites tâches aux grosses (tableau « Suite » ci-dessous), avec une checklist à lui donner à la fin de chaque étape. La refonte du front utilise le skill frontend-design (plugin installé par l'utilisateur).
 - Les agents commitent en local, l'utilisateur pousse et gère les PR Dependabot. Espace disque : prévenir sous 5 Go libres sur `/home`.
 
 ## Objectifs
@@ -86,11 +86,22 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | E1.7 | Contrôle des 6 produits comparés, en commençant par l'ASUS RX 9060 XT (881 à 1 050 €, anormal) : bundle, PC complet ou erreur de rapprochement ? Exclure bundles et PC complets du rapprochement avec un composant seul | scraping | Fait |
 | E1.8 | Rythme du scraper : une requête toutes les 15 à 20 s par site, fiches ouvertes en continu (fin du plafond de 6 fiches par passage) | scraping | Fait |
 | E1.9 | Reconditionnés : détection, badge « Reconditionné » (API + front), exclus du meilleur prix du neuf | scraping, back, front | Fait |
-| E1.10 | Pagination des listes marchands (seule la page 1 est lue : 12 à 63 produits par liste) | scraping | À faire |
+| E1.10 | Pagination des listes marchands (seule la page 1 est lue : 12 à 63 produits par liste) | scraping | En cours |
 
 ## Demandes de l'utilisateur pour la suite (2026-12-17, à planifier après le lot 2 sauf avis contraire)
 - **Catégories** : tous les composants usuels d'un PC : boîtiers, alimentations, SSD NVMe et SSD SATA séparés, disques durs, cartes mères, RAM, refroidissement (ventirads, watercooling AIO, ventilateurs), pâte thermique, écrans, etc. Sous-catégories et filtres usuels : formats (ATX, Micro-ATX, Mini-ITX, E-ATX), sockets (AM4, AM5, LGA1700, LGA1851), chipsets, type et fréquence de RAM (DDR4, DDR5), puissance et certification d'alimentation (80+ Bronze à Titanium, modulaire), capacité, interface PCIe Gen, etc. Le maximum de possibilités, sans rendre l'interface illisible.
 - **Interface** : plus ergonomique et plus belle.
 - **Votes et feed** : upvotes et downvotes sur les produits ; algorithme de feed de recommandations personnalisées à partir de la config de l'utilisateur et des votes.
 - L'utilisateur donnera son avis sur les prochaines versions au fil de l'eau.
+
+## Suite : tâches dans l'ordre (2026-12-17, ordre décidé par l'utilisateur : des petites aux grosses)
+| # | Tâche | Qui | Statut |
+|---|---|---|---|
+| S1 | Pagination (E1.10) | scraping | En cours |
+| S2 | Toutes les catégories et sous-catégories : collecte et specs | scraping | À faire |
+| S3 | Filtres par catégorie dans l'API | back | À faire |
+| S4 | Filtres dans le front | front | À faire |
+| S5 | Refonte de l'interface avec le skill frontend-design | front | À faire |
+| S6 | Votes positifs et négatifs sur les produits | back puis front | À faire |
+| S7 | Feed de recommandations personnalisé (config + votes), qui suppose une saisie de config (étape 3 de la feuille de route) | back puis front | À faire |
 
