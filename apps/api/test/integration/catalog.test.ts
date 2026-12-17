@@ -127,6 +127,44 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
     await setStats("high", 10_000, 9_500);
     await setStats("young", 10_000, 9_000);
 
+    const addNonNew = async (
+      key: string,
+      sku: string,
+      condition: string,
+      cents: number,
+      availability = "in_stock",
+    ) => {
+      const created = await owner.query(
+        `insert into offer (merchant_id, merchant_sku, product_id, url, title, price_cents, currency,
+           availability, match_status, condition)
+         values ($1, $2, $3, $4, $5, $6, 'EUR', $7, 'matched', $8) returning id`,
+        [
+          merchantB,
+          `${tag}-${sku}`,
+          productIds[key],
+          `https://shop.example/${sku}`,
+          `${tag} ${sku}`,
+          cents,
+          availability,
+          condition,
+        ],
+      );
+      await owner.query(
+        `insert into price_history (offer_id, price_cents, availability, recorded_at)
+         values ($1, $2, $3, now() - interval '2 days')`,
+        [created.rows[0].id, cents, availability],
+      );
+    };
+    await addNonNew("a", "a-refurb", "refurbished", 80_000);
+    await addNonNew("a", "a-used", "used", 70_000, "out_of_stock");
+    await addNonNew("a", "a-used2", "used", 85_000);
+    await addProduct("refonly", "Seulement reconditionné", "cpu", { socket: "AM4" }, []);
+    await addNonNew("refonly", "refonly-r", "refurbished", 5_000);
+    await owner.query(
+      `insert into offer (merchant_id, merchant_sku, url, title, price_cents, currency, availability, match_status, condition)
+       values ($1, $2, 'https://shop.example/u', $3, 999, 'EUR', 'in_stock', 'pending_review', 'used')`,
+      [merchantA, `${tag}-orphan-used`, `${tag} Orpheline occasion`],
+    );
     await owner.query(
       `insert into offer (merchant_id, merchant_sku, url, title, price_cents, currency, availability, match_status)
        values ($1, $2, 'https://shop.example/x', $3, 12_345, 'EUR', 'in_stock', 'pending_review')`,
@@ -181,6 +219,7 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
       expect(Object.keys(items[0] as Row).sort()).toEqual(
         [
           "bestPriceCents",
+          "bestRefurbishedPriceCents",
           "category",
           "deltaPct",
           "merchantCount",
@@ -228,7 +267,7 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
 
     it("pagination bornée à 24 par page et 50 pages", async () => {
       const first = await get(`/api/products?q=${tag}`);
-      expect(first.body).toMatchObject({ page: 1, pageSize: 24, total: 9, totalPages: 1 });
+      expect(first.body).toMatchObject({ page: 1, pageSize: 24, total: 10, totalPages: 1 });
       const beyond = await get(`/api/products?q=${tag}&page=2`);
       expect(beyond.body.items).toEqual([]);
       expect((await get(`/api/products?page=51`)).status).toBe(400);
@@ -244,16 +283,24 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
     });
 
     it("montre aussi les offres non rapprochées, titre tel quel (texte, jamais du HTML)", async () => {
-      const { body } = await get(`/api/products?q=${tag}+orpheline`);
+      const { body } = await get(`/api/products?q=${tag}+orpheline+${encodeURIComponent("<b>")}`);
       expect(body.items).toEqual([]);
       expect(body.unmatchedOffers).toEqual([
         expect.objectContaining({
           title: `${tag} Orpheline <b>X</b>`,
           priceCents: 12_345,
+          condition: "new",
           merchant: expect.objectContaining({ name: "Boutique A" }),
         }),
       ]);
     });
+  });
+
+  it("les offres non rapprochées d'occasion portent leur état", async () => {
+    const { body } = await get(`/api/products?q=${tag}+occasion`);
+    expect(body.unmatchedOffers).toEqual([
+      expect.objectContaining({ condition: "used", priceCents: 999 }),
+    ]);
   });
 
   describe("fiche produit", () => {
@@ -261,8 +308,15 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
       const { status, body } = await get(`/api/products/${tag.toLowerCase()}-a`);
       expect(status).toBe(200);
       expect(body.bestPriceCents).toBe(94_900);
+      expect(body.bestRefurbishedPriceCents).toBe(80_000);
       const offers = body.offers as Row[];
-      expect(offers.map((offer) => offer.priceCents)).toEqual([94_900, 99_900]);
+      expect(offers.map((offer) => [offer.condition, offer.priceCents])).toEqual([
+        ["new", 94_900],
+        ["new", 99_900],
+        ["refurbished", 80_000],
+        ["used", 85_000],
+        ["used", 70_000],
+      ]);
       expect(offers[0]).toMatchObject({
         availability: "in_stock",
         url: "https://shop.example/a",
@@ -272,6 +326,27 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
       const history = body.history as Row[];
       expect(history).toHaveLength(2);
       expect(history.map((point) => point.priceCents)).toEqual([98_000, 95_000]);
+    });
+
+    it("un produit sans offre neuve reste visible, sans prix neuf ni indicateur", async () => {
+      const list = await get(`/api/products?q=${tag}+seulement`);
+      expect(list.body.items).toEqual([
+        expect.objectContaining({
+          bestPriceCents: null,
+          bestRefurbishedPriceCents: 5_000,
+          merchantCount: 0,
+          priceIndicator: "unknown",
+        }),
+      ]);
+      const detail = await get(`/api/products/${tag.toLowerCase()}-refonly`);
+      expect(detail.body).toMatchObject({ bestPriceCents: null, priceIndicator: "unknown" });
+    });
+
+    it("une offre reconditionnée moins chère ne devient jamais le meilleur prix", async () => {
+      const list = await get(`/api/products?q=${tag}+9090`);
+      expect(list.body.items).toEqual([
+        expect.objectContaining({ bestPriceCents: 94_900, bestRefurbishedPriceCents: 80_000 }),
+      ]);
     });
 
     it("404 sur un slug inconnu, 400 sur un slug invalide", async () => {

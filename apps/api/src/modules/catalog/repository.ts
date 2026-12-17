@@ -26,7 +26,8 @@ type ProductRow = {
   category_slug: string;
   category_name: string;
   best: number | null;
-  merchants: number;
+  merchants: number | null;
+  best_refurbished: number | null;
   avg30d_cents: number | null;
   min30d_cents: number | null;
   history_days: number | string | null;
@@ -34,7 +35,9 @@ type ProductRow = {
 
 const bestOffer = sql`
   left join lateral (
-    select min(o.price_cents)::int as best, count(distinct o.merchant_id)::int as merchants
+    select (min(o.price_cents) filter (where o.condition = 'new'))::int as best,
+      (count(distinct o.merchant_id) filter (where o.condition = 'new'))::int as merchants,
+      (min(o.price_cents) filter (where o.condition <> 'new'))::int as best_refurbished
     from offer o join merchant m on m.id = o.merchant_id
     where o.product_id = p.id and o.match_status = 'matched'
       and o.availability = 'in_stock' and m.enabled
@@ -42,14 +45,14 @@ const bestOffer = sql`
   left join lateral (
     select extract(epoch from (now() - min(ph.recorded_at))) / 86400 as history_days
     from price_history ph join offer o2 on o2.id = ph.offer_id
-    where o2.product_id = p.id
+    where o2.product_id = p.id and o2.condition = 'new'
   ) hd on true
   left join product_price_stats st on st.product_id = p.id`;
 
 const productColumns = sql`
   p.slug, p.brand, p.model, p.specs,
   c.slug as category_slug, c.name as category_name,
-  bo.best, bo.merchants, st.avg30d_cents, st.min30d_cents, hd.history_days`;
+  bo.best, bo.merchants, bo.best_refurbished, st.avg30d_cents, st.min30d_cents, hd.history_days`;
 
 function listConditions(filters: ListFilters): SQL {
   const conditions: SQL[] = [sql`true`];
@@ -103,11 +106,12 @@ export function createCatalogRepository(db: Database) {
         title: string;
         price_cents: number;
         currency: string;
+        condition: string;
         url: string;
         merchant_slug: string;
         merchant_name: string;
       }>(sql`
-        select o.title, o.price_cents, o.currency, o.url,
+        select o.title, o.price_cents, o.currency, o.condition, o.url,
           m.slug as merchant_slug, m.name as merchant_name
         from offer o join merchant m on m.id = o.merchant_id
         where o.product_id is null and o.availability = 'in_stock' and m.enabled and ${conditions}
@@ -131,16 +135,17 @@ export function createCatalogRepository(db: Database) {
         price_cents: number;
         currency: string;
         availability: string;
+        condition: string;
         url: string;
         last_seen_at: Date;
         merchant_slug: string;
         merchant_name: string;
       }>(sql`
-        select o.price_cents, o.currency, o.availability, o.url, o.last_seen_at,
+        select o.price_cents, o.currency, o.availability, o.condition, o.url, o.last_seen_at,
           m.slug as merchant_slug, m.name as merchant_name
         from offer o join merchant m on m.id = o.merchant_id
         where o.product_id = ${productId} and o.match_status = 'matched' and m.enabled
-        order by (o.availability = 'in_stock') desc, o.price_cents asc, o.id`);
+        order by (o.condition = 'new') desc, (o.availability = 'in_stock') desc, o.price_cents asc, o.id`);
       return result.rows;
     },
 
@@ -152,7 +157,7 @@ export function createCatalogRepository(db: Database) {
         join offer o on o.id = ph.offer_id
         join merchant m on m.id = o.merchant_id
         where o.product_id = ${productId} and o.match_status = 'matched' and m.enabled
-          and ph.availability = 'in_stock' and ph.recorded_at >= now() - interval '30 days'
+          and o.condition = 'new' and ph.availability = 'in_stock' and ph.recorded_at >= now() - interval '30 days'
         group by 1, 2
         order by 1, 2`);
       return result.rows;

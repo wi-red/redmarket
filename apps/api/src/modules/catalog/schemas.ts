@@ -30,6 +30,7 @@ export const dealsQuerySchema = z.strictObject({
 });
 
 const indicatorSchema = z.enum(["good", "normal", "high", "unknown"]);
+export const conditionSchema = z.enum(["new", "refurbished", "used"]);
 const availabilitySchema = z.enum(["in_stock", "out_of_stock", "preorder", "unknown"]);
 
 const productBase = {
@@ -38,6 +39,7 @@ const productBase = {
   category: z.object({ slug: z.string(), name: z.string() }),
   specs: z.record(z.string(), z.unknown()),
   bestPriceCents: z.number().int().nullable(),
+  bestRefurbishedPriceCents: z.number().int().nullable(),
   priceIndicator: indicatorSchema,
   deltaPct: z.number().nullable(),
 };
@@ -50,6 +52,7 @@ export const productListSchema = z.object({
       merchant: z.object({ slug: z.string(), name: z.string() }),
       priceCents: z.number().int(),
       currency: z.string(),
+      condition: conditionSchema,
       url: z.string(),
     }),
   ),
@@ -68,6 +71,7 @@ export const productDetailSchema = z.object({
       priceCents: z.number().int(),
       currency: z.string(),
       availability: availabilitySchema,
+      condition: conditionSchema,
       url: z.string(),
       lastSeenAt: z.string(),
     }),

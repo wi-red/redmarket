@@ -27,6 +27,7 @@ const summarize = (row: ProductRow) => {
     category: { slug: row.category_slug, name: row.category_name },
     specs: row.specs,
     bestPriceCents: row.best,
+    bestRefurbishedPriceCents: row.best_refurbished,
     priceIndicator: indicator,
     deltaPct,
   };
@@ -52,6 +53,7 @@ export async function registerCatalogRoutes(app: FastifyInstance, repository: Ca
           merchant: { slug: offer.merchant_slug, name: offer.merchant_name },
           priceCents: offer.price_cents,
           currency: offer.currency,
+          condition: offer.condition as "new",
           url: offer.url,
         })),
         page,
@@ -82,6 +84,7 @@ export async function registerCatalogRoutes(app: FastifyInstance, repository: Ca
           priceCents: offer.price_cents,
           currency: offer.currency,
           availability: offer.availability as "in_stock",
+          condition: offer.condition as "new",
           url: offer.url,
           lastSeenAt: iso(offer.last_seen_at),
         })),
