@@ -23,7 +23,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
       <div className="mt-auto flex flex-wrap items-end justify-between gap-2">
         <div>
           {product.bestPriceCents === null ? (
-            <p className="text-sm text-zinc-500">Aucune offre en stock</p>
+            <p className="text-sm text-zinc-400">Pas d'offre neuve</p>
           ) : (
             <>
               <p className="text-xl font-bold text-zinc-50">
@@ -33,6 +33,11 @@ export function ProductCard({ product }: { product: ProductSummary }) {
                 {product.merchantCount} marchand{product.merchantCount > 1 ? "s" : ""}
               </p>
             </>
+          )}
+          {product.bestRefurbishedPriceCents === null ? null : (
+            <p className="text-xs text-sky-300">
+              Reconditionné dès {formatPrice(product.bestRefurbishedPriceCents)}
+            </p>
           )}
         </div>
         <PriceBadge indicator={product.priceIndicator} deltaPct={product.deltaPct} />

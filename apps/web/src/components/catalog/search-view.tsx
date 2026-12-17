@@ -16,6 +16,7 @@ import {
   searchHref,
 } from "@/lib/catalog";
 import { useApiQuery } from "@/lib/use-api-query";
+import { ConditionBadge } from "./condition-badge";
 import { ExternalLink } from "./external-link";
 import { ProductCard } from "./product-card";
 
@@ -203,7 +204,10 @@ export function SearchView() {
                 <ul className="flex flex-col gap-2 text-sm">
                   {results.data.unmatchedOffers.map((offer) => (
                     <li key={offer.url} className="flex flex-wrap justify-between gap-2">
-                      <span className="text-zinc-200">{offer.title}</span>
+                      <span className="text-zinc-200">
+                        {offer.title}
+                        <ConditionBadge condition={offer.condition} />
+                      </span>
                       <span className="text-zinc-400">
                         {formatPrice(offer.priceCents, offer.currency)} ·{" "}
                         <ExternalLink href={offer.url}>{offer.merchant.name}</ExternalLink>

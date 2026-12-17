@@ -11,6 +11,7 @@ export const CATEGORIES = [
 const indicator = z.enum(["good", "normal", "high", "unknown"]);
 const availability = z.enum(["in_stock", "out_of_stock", "preorder", "unknown"]);
 const currency = z.string().regex(/^[A-Z]{3}$/);
+const condition = z.enum(["new", "refurbished", "used"]);
 const merchant = z.object({ slug: z.string(), name: z.string() });
 
 const productBase = {
@@ -19,6 +20,7 @@ const productBase = {
   category: z.object({ slug: z.string(), name: z.string() }),
   specs: z.record(z.string(), z.unknown()),
   bestPriceCents: z.number().int().nullable(),
+  bestRefurbishedPriceCents: z.number().int().nullable(),
   priceIndicator: indicator,
   deltaPct: z.number().nullable(),
 };
@@ -31,6 +33,7 @@ export const productListSchema = z.object({
       merchant,
       priceCents: z.number().int(),
       currency,
+      condition,
       url: z.string(),
     }),
   ),
@@ -49,6 +52,7 @@ export const productDetailSchema = z.object({
       priceCents: z.number().int(),
       currency,
       availability,
+      condition,
       url: z.string(),
       lastSeenAt: z.string(),
     }),
@@ -156,6 +160,11 @@ export function specEntries(categorySlug: string, specs: Record<string, unknown>
   }
   return entries;
 }
+
+export const CONDITION_LABELS: Record<"refurbished" | "used", string> = {
+  refurbished: "Reconditionné",
+  used: "Occasion",
+};
 
 export const AVAILABILITY_LABELS: Record<z.infer<typeof availability>, string> = {
   in_stock: "En stock",

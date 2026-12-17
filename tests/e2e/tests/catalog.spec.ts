@@ -42,12 +42,19 @@ test.describe("catalogue", () => {
     await expect(page.getByText("Bon prix (−11,5 % vs moyenne 30 j)")).toBeVisible();
     await expect(page.getByText("Meilleur prix").locator("xpath=..")).toContainText(euro("549,00"));
 
+    await expect(page.getByText(/Reconditionné dès\s*449,00\s*€/)).toBeVisible();
     const rows = page.locator("table").first().locator("tbody tr");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
+    await expect(rows.filter({ hasText: "Reconditionné" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Reconditionné" })).toContainText("Rue du Commerce");
     await expect(rows.nth(0)).toContainText("LDLC");
+    await expect(rows.nth(0)).toContainText(euro("549,00"));
+    await expect(rows.nth(0)).not.toContainText("Reconditionné");
     await expect(rows.nth(1)).toContainText("TopAchat");
     await expect(rows.nth(2)).toContainText("Alternate");
     await expect(rows.nth(2)).toContainText("Rupture");
+    await expect(rows.nth(3)).toContainText("Rue du Commerce");
+    await expect(rows.nth(3)).toContainText("Reconditionné");
 
     const offer = page.getByRole("link", { name: "Voir chez LDLC" });
     await expect(offer).toHaveAttribute("href", "https://www.ldlc.com/fiche/fixture-rtx-5070");
@@ -69,7 +76,7 @@ test.describe("catalogue", () => {
   test("filtres, pagination et état vide reflétés dans l'URL", async ({ page }) => {
     const problems = watchPage(page);
     await page.goto("/recherche?categorie=gpu");
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("4 produits")).toBeVisible();
     await page.getByLabel("Mémoire minimale").selectOption("12");
     await page.waitForURL("**/recherche?categorie=gpu&memoire=12");
     await expect(page.getByText("2 produits")).toBeVisible();
@@ -83,6 +90,19 @@ test.describe("catalogue", () => {
     await page.goto("/recherche?q=introuvable-xyz");
     await expect(page.getByText("Aucun produit ne correspond")).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test("reconditionné : badge, ligne secondaire, meilleur prix neuf inchangé", async ({ page }) => {
+    await page.goto("/recherche?q=rtx+5070");
+    const card = page.locator("main li.flex").filter({ hasText: "Fixture RTX 5070 12 Go" });
+    await expect(card).toContainText(/549,00\s*€/);
+    await expect(card).toContainText(/Reconditionné dès\s*449,00\s*€/);
+
+    await page.goto("/recherche?q=gtx");
+    const only = page.locator("main li.flex").filter({ hasText: "GTX 1660" });
+    await expect(only).toContainText("Pas d'offre neuve");
+    await expect(only).toContainText(/Reconditionné dès\s*129,00\s*€/);
+    await expect(only).not.toContainText("marchand");
   });
 
   test("un produit inconnu affiche une page 404 propre", async ({ page }) => {

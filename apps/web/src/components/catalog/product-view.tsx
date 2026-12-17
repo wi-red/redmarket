@@ -12,6 +12,7 @@ import {
   specEntries,
 } from "@/lib/catalog";
 import { useApiQuery } from "@/lib/use-api-query";
+import { ConditionBadge } from "./condition-badge";
 import { ExternalLink } from "./external-link";
 import { PriceBadge } from "./price-badge";
 import { PriceChart } from "./price-chart";
@@ -49,11 +50,7 @@ export function ProductView({ slug }: { slug: string }) {
 
   const data = product.data;
   const specs = specEntries(data.category.slug, data.specs);
-  const offers = [...data.offers].sort(
-    (a, b) =>
-      Number(b.availability === "in_stock") - Number(a.availability === "in_stock") ||
-      a.priceCents - b.priceCents,
-  );
+  const offers = data.offers;
   const merchants = Object.fromEntries(data.offers.map((o) => [o.merchant.slug, o.merchant.name]));
 
   return (
@@ -80,10 +77,15 @@ export function ProductView({ slug }: { slug: string }) {
         <Card className="flex flex-col gap-2 p-4 md:min-w-64">
           <p className="text-sm text-zinc-400">Meilleur prix</p>
           {data.bestPriceCents === null ? (
-            <p className="text-sm text-zinc-300">Aucune offre en stock</p>
+            <p className="text-sm text-zinc-300">Pas d'offre neuve</p>
           ) : (
             <p className="text-3xl font-bold text-zinc-50">
               {formatPrice(data.bestPriceCents, data.currency)}
+            </p>
+          )}
+          {data.bestRefurbishedPriceCents === null ? null : (
+            <p className="text-sm text-sky-300">
+              Reconditionné dès {formatPrice(data.bestRefurbishedPriceCents, data.currency)}
             </p>
           )}
           {data.priceIndicator === "unknown" ? (
@@ -122,7 +124,10 @@ export function ProductView({ slug }: { slug: string }) {
                     key={`${offer.merchant.slug}-${offer.url}`}
                     className="border-t border-zinc-800"
                   >
-                    <td className="py-2 pr-4 text-zinc-100">{offer.merchant.name}</td>
+                    <td className="py-2 pr-4 text-zinc-100">
+                      {offer.merchant.name}
+                      <ConditionBadge condition={offer.condition} />
+                    </td>
                     <td className="py-2 pr-4 font-semibold text-zinc-50">
                       {formatPrice(offer.priceCents, offer.currency)}
                     </td>

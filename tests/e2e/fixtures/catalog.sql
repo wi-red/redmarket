@@ -9,6 +9,8 @@ from (values
     '{"chipVendor":"nvidia","chipModel":"RTX 5060","memoryGb":8}'),
   ('00000000-0000-4000-8000-000000000003', 'gpu', 'Fixture', 'RTX 5090 <img src=x onerror=alert(1)>', 'fixture-rtx-5090',
     '{"chipVendor":"nvidia","chipModel":"RTX 5090","memoryGb":32}'),
+  ('00000000-0000-4000-8000-000000000005', 'gpu', 'Fixture', 'GTX 1660 6 Go', 'fixture-gtx-1660',
+    '{"chipVendor":"nvidia","chipModel":"GTX 1660","memoryGb":6}'),
   ('00000000-0000-4000-8000-000000000004', 'cpu', 'Fixture', 'Ryzen 7 9700X', 'fixture-ryzen-7-9700x',
     '{"brand":"amd","model":"Ryzen 7 9700X","socket":"AM5","cores":8}')
 ) as p(id, category, brand, model, slug, specs)
@@ -33,6 +35,16 @@ from (values
   ('00000000-0000-4000-8000-0000000000c1', 'ldlc', 'fx-3-ldlc', '00000000-0000-4000-8000-000000000003', 'https://www.ldlc.com/fiche/fixture-rtx-5090', 'Fixture RTX 5090', 249900, 'in_stock'),
   ('00000000-0000-4000-8000-0000000000d1', 'ldlc', 'fx-4-ldlc', '00000000-0000-4000-8000-000000000004', 'https://www.ldlc.com/fiche/fixture-ryzen', 'Fixture Ryzen', 31900, 'in_stock')
 ) as o(id, merchant, sku, product, url, title, price, availability)
+join merchant m on m.slug = o.merchant;
+
+insert into offer (id, merchant_id, merchant_sku, product_id, url, title, price_cents, currency,
+  availability, condition, last_seen_at, match_status, match_method)
+select o.id::uuid, m.id, o.sku, o.product::uuid, o.url, o.title, o.price, 'EUR',
+  'in_stock', 'refurbished', now() - interval '3 hours', 'matched', 'manual'
+from (values
+  ('00000000-0000-4000-8000-0000000000e1', 'rueducommerce', 'fx-1-rdc', '00000000-0000-4000-8000-000000000001', 'https://www.rueducommerce.fr/fixture-rtx-5070-reco', 'Fixture RTX 5070 reconditionnée', 44900),
+  ('00000000-0000-4000-8000-0000000000e2', 'ldlc', 'fx-5-ldlc', '00000000-0000-4000-8000-000000000005', 'https://www.ldlc.com/fiche/fixture-gtx-1660-reco', 'Fixture GTX 1660 reconditionnée', 12900)
+) as o(id, merchant, sku, product, url, title, price)
 join merchant m on m.slug = o.merchant;
 
 insert into price_history (offer_id, price_cents, availability, recorded_at)
