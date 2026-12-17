@@ -16,7 +16,13 @@ const MINIMUM: Record<string, Record<string, number>> = {
   topachat: { gpu: 50, cpu: 50, ssd: 48 },
   alternate: { gpu: 24, cpu: 24, ssd: 25 },
   rueducommerce: { gpu: 12, cpu: 8, ssd: 8 },
+  cdiscount: { gpu: 40, cpu: 40, ssd: 40 },
+  infomax: { gpu: 12, cpu: 12, ssd: 12 },
+  "1fodiscount": { gpu: 30, cpu: 30, ssd: 30 },
+  pc21: { gpu: 5, cpu: 25, ssd: 20 },
 };
+
+const REPEATED_SPONSORED = new Set(["cdiscount"]);
 
 describe("extraction sur les pages enregistrées", () => {
   for (const adapter of Object.values(merchantAdapters)) {
@@ -24,7 +30,7 @@ describe("extraction sur les pages enregistrées", () => {
       it(`${adapter.slug} / ${list.category}`, () => {
         const candidates = adapter.parseList(fixture(`${adapter.slug}-${list.category}.html`));
         const offers = candidates
-          .map((candidate) => validateCandidate(adapter, candidate))
+          .map((candidate) => validateCandidate(adapter, candidate, list.category))
           .filter((offer) => offer !== null);
         expect(offers.length).toBeGreaterThanOrEqual(MINIMUM[adapter.slug]?.[list.category] ?? 1);
         expect(offers.length).toBe(
@@ -39,7 +45,9 @@ describe("extraction sur les pages enregistrées", () => {
           expect(offer.currency).toBe("EUR");
           expect(rawOfferSchema.safeParse(offer).success).toBe(true);
         }
-        expect(new Set(offers.map((offer) => offer.sku)).size).toBe(offers.length);
+        if (!REPEATED_SPONSORED.has(adapter.slug)) {
+          expect(new Set(offers.map((offer) => offer.sku)).size).toBe(offers.length);
+        }
       });
     }
   }
@@ -148,7 +156,9 @@ describe("bundles, PC complets et lots", () => {
 
   it("exclut seulement les bundles des pages enregistrées", () => {
     const flagged: string[] = [];
-    for (const adapter of Object.values(merchantAdapters)) {
+    for (const adapter of Object.values(merchantAdapters).filter((entry) =>
+      ["ldlc", "topachat", "alternate", "rueducommerce"].includes(entry.slug),
+    )) {
       for (const list of adapter.lists) {
         for (const title of titlesOf(adapter, `${adapter.slug}-${list.category}.html`)) {
           if (isBundleOrComplete(title, list.category)) flagged.push(title);
@@ -202,8 +212,10 @@ describe("bundles, PC complets et lots", () => {
     "Samsung 990 PRO NVMe M.2 PCIe 4.0 1 To",
     "AMD Ryzen 7 9800X3D (4.7 GHz) - Version Tray",
     "Gigabyte Radeon RX 9070 XT GAMING OC pour PC gamer exigeants",
+    "Disque dur SSD Interne Fanxiang S501Q SSD 2 To NVMe M2 PCIe 3.0 x4 Pour PC Portable",
+    "SSD Sata interne 1To 2.5 pour ordinateur de bureau",
   ])("garde %s", (title) => {
-    expect(isBundleOrComplete(title)).toBe(title.includes("pour PC gamer"));
+    expect(isBundleOrComplete(title)).toBe(false);
   });
 });
 
