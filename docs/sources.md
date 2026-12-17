@@ -48,3 +48,6 @@
 
 ## Détection des doublons
 Pour chaque paire de marchands actifs ayant au moins 20 produits communs rapprochés par EAN (offres neuves, hors vendeurs tiers, vues depuis moins de 7 jours), si 90 % ou plus ont exactement le même prix, le marchand dont l'identifiant est le plus récent reçoit `merchant.duplicate_of_id` et n'est plus collecté. Le contrôle tourne toutes les 6 h dans le worker scraper et se journalise (`marchand doublon`). Commandes : `pnpm --filter @redmarket/scraper duplicates check|apply|list|restore <marchand>` ; `restore` lève le statut et empêche une nouvelle détection (`duplicate_released_at`).
+
+## Pagination des listes
+Chaque liste est parcourue page par page, au plus 50 pages, sur le même rythme (une requête toutes les 15 à 20 s par site) : une page de liste pour deux fiches ouvertes, de sorte que ni les listes ni les fiches jamais ouvertes ne sont affamées. Le parcours s'arrête sur une page vide, une page sans nouvelle offre, une erreur ou l'absence de lien suivant. Le lien suivant est lu dans la page (`rel="next"`, `li.next`, libellé « suivant », page active) ou, pour TopAchat, dans le paramètre `page_est_N`. LDLC et Rue du Commerce n'ont de prix que sur la page 1 (les pages suivantes les chargent en JavaScript) : leur pagination est désactivée.
