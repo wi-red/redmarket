@@ -138,7 +138,7 @@ run(caddy, ["run", "--config", caddyfile, "--adapter", "caddyfile"], {
   HOME: process.env.HOME,
   WEB_UPSTREAM: DEV_UPSTREAM,
 });
-run("pnpm", ["exec", "turbo", "run", "dev", "dev:jobs"], {
+run("pnpm", ["exec", "turbo", "run", "dev", "dev:jobs", "dev:scraper"], {
   ...process.env,
   TURBO_TELEMETRY_DISABLED: "1",
   NEXT_TELEMETRY_DISABLED: "1",

@@ -13,6 +13,10 @@
       "persistent": true,
       "cache": false
     },
+    "dev:scraper": {
+      "persistent": true,
+      "cache": false
+    },
     "lint": {},
     "typecheck": {
       "dependsOn": ["^build"]

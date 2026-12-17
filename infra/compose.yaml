@@ -16,6 +16,10 @@ x-api-image: &api-image
   image: redmarket/api:${RM_TAG:-local}
   pull_policy: never
 
+x-scraper-image: &scraper-image
+  image: redmarket/scraper:${RM_TAG:-local}
+  pull_policy: never
+
 services:
   postgres:
     <<: *service
@@ -165,6 +169,34 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       EMAIL_HMAC_KEY: ${EMAIL_HMAC_KEY:?}
       UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?}
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$(find /tmp/heartbeat -mmin -1 2>/dev/null)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [data, egress]
+
+  scraper:
+    <<: [*service, *scraper-image]
+    user: "1000:1000"
+    build:
+      context: ..
+      dockerfile: apps/scraper/Dockerfile
+    command: ["node", "dist/main.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_SCRAPER: postgres://redmarket_scraper:${POSTGRES_SCRAPER_PASSWORD:?}@postgres:5432/redmarket
+      REDIS_URL: redis://redis:6379
+      REDIS_SCRAPER_PASSWORD: ${REDIS_SCRAPER_PASSWORD:?}
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD-SHELL", "test -n \"$(find /tmp/heartbeat -mmin -1 2>/dev/null)\""]

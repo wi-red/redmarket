@@ -223,6 +223,11 @@ if (e2e) {
     "e2e : seul caddy publie, sur 127.0.0.1:8444",
   );
   checkTrustProxy(e2e, "e2e");
+  check(!e2e.services.scraper, "e2e : le service scraper ne doit jamais démarrer");
+  check(
+    /^ {2}scraper:\n {4}profiles: \["never"\]/m.test(read("compose.e2e.yaml")),
+    "e2e : compose.e2e.yaml doit mettre scraper dans le profil never",
+  );
   check(
     e2e.services["api-jobs"]?.environment?.NODE_ENV === "production",
     "e2e : api-jobs doit tourner en NODE_ENV production",
