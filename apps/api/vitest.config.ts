@@ -18,6 +18,7 @@ export default defineConfig({
   },
   test: {
     include: ["test/**/*.test.ts"],
+    setupFiles: ["./test/setup/no-external-network.ts"],
     globalSetup: ["./test/integration/setup.ts"],
     testTimeout: 20_000,
     fileParallelism: false,

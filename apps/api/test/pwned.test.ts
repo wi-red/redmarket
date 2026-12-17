@@ -1,8 +1,14 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkPassword, PWNED_RANGE_URL } from "../src/auth/pwned.ts";
+import { drainViolations } from "./setup/no-external-network.ts";
+
+const RECORDED = readFileSync(new URL("./fixtures/pwned-range-5BAA6.txt", import.meta.url), "utf8");
+const PASSWORD_LINE = /^1E4C9B93F3F0682250B6CF8331B7EE68FD8:\d+\r?$/m;
 
 const PASSWORD = "mot-de-passe-de-test-12";
 const HASH = createHash("sha1").update(PASSWORD).digest("hex").toUpperCase();
@@ -36,6 +42,12 @@ describe("Pwned Passwords", () => {
         response.end(`${HASH.slice(5)}:42\r\n0000000000000000000000000000000000A:3\r\n`);
       } else if (path.startsWith("/padded/")) {
         response.end(`${HASH.slice(5)}:0\r\n`);
+      } else if (path.startsWith("/recorded/5BAA6")) {
+        response.end(RECORDED);
+      } else if (path.startsWith("/recorded-absent/")) {
+        response.end(RECORDED.replace(PASSWORD_LINE, ""));
+      } else if (path.startsWith("/recorded-padded/")) {
+        response.end(RECORDED.replace(PASSWORD_LINE, "1E4C9B93F3F0682250B6CF8331B7EE68FD8:0"));
       } else if (path.startsWith("/real-pwned/")) {
         response.end(realisticBody(HASH.slice(5), "42"));
       } else if (path.startsWith("/real-clean/")) {
@@ -74,6 +86,24 @@ describe("Pwned Passwords", () => {
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/clean/` })).toBe("clean");
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/pwned/` })).toBe("compromised");
     expect(await checkPassword(PASSWORD, { baseUrl: `${baseUrl}/padded/` })).toBe("clean");
+  });
+
+  it("réponse réelle enregistrée : présent, absent du même préfixe, bourrage à 0", async () => {
+    expect(RECORDED).toMatch(PASSWORD_LINE);
+    expect(await checkPassword("password", { baseUrl: `${baseUrl}/recorded/` })).toBe(
+      "compromised",
+    );
+    expect(await checkPassword("password", { baseUrl: `${baseUrl}/recorded-absent/` })).toBe(
+      "clean",
+    );
+    expect(await checkPassword("password", { baseUrl: `${baseUrl}/recorded-padded/` })).toBe(
+      "clean",
+    );
+  });
+
+  it("la garde réseau refuse un hôte non local", () => {
+    expect(() => net.connect({ host: "example.com", port: 443 })).toThrow(/interdite/);
+    expect(drainViolations()).toEqual(["example.com"]);
   });
 
   it("traite une réponse réaliste de plus de 100 Ko", async () => {
