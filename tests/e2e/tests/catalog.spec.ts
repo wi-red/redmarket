@@ -32,7 +32,7 @@ test.describe("catalogue", () => {
     await page.getByRole("button", { name: "Rechercher" }).last().click();
     await page.waitForURL("**/recherche?q=rtx");
 
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("3 produits", { exact: true })).toBeVisible();
     await expect(page.getByText("Prix élevé")).toBeVisible();
     await expect(page.getByText("Bon prix")).toBeVisible();
     await expect(page.locator("main img")).toHaveCount(0);
@@ -42,7 +42,7 @@ test.describe("catalogue", () => {
     await page.waitForURL("**/produit/fixture-rtx-5070");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fixture RTX 5070 12 Go");
     await expect(page.getByText("Bon prix (−11,5 % vs moyenne 30 j)")).toBeVisible();
-    await expect(page.getByText("Meilleur prix").locator("xpath=..")).toContainText(euro("549,00"));
+    await expect(page.getByRole("region", { name: "Meilleur prix" })).toContainText(euro("549,00"));
 
     await expect(page.getByText(/Reconditionné dès\s*449,00\s*€/)).toBeVisible();
     const rows = page.locator("table").first().locator("tbody tr");
@@ -96,16 +96,16 @@ test.describe("catalogue", () => {
     await page.goto("/");
     await page.getByRole("link", { name: /^Alimentations/ }).click();
     await page.waitForURL("**/recherche?categorie=psu");
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("3 produits", { exact: true })).toBeVisible();
 
     await page.getByRole("checkbox", { name: /80\+ Gold/ }).click();
     await page.waitForURL("**/recherche?categorie=psu&f.certification=gold");
-    await expect(page.getByText("2 produits")).toBeVisible();
+    await expect(page.getByText("2 produits", { exact: true })).toBeVisible();
     const chip = page.getByRole("button", { name: /Retirer le filtre Certification : 80\+ Gold/ });
     await expect(chip).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText("2 produits")).toBeVisible();
+    await expect(page.getByText("2 produits", { exact: true })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /80\+ Gold/ })).toBeChecked();
     await expect(chip).toBeVisible();
 
@@ -117,7 +117,7 @@ test.describe("catalogue", () => {
 
     await chip.click();
     await page.waitForURL("**/recherche?categorie=psu");
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("3 produits", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Retirer le filtre/ })).toHaveCount(0);
 
     expect(await cspViolations(page)).toEqual([]);
@@ -127,7 +127,7 @@ test.describe("catalogue", () => {
   test("filtre de prix et Tout effacer", async ({ page }) => {
     await awaitRateBudget(page, 10);
     await page.goto("/recherche?categorie=psu");
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("3 produits", { exact: true })).toBeVisible();
     await page.locator("#min-price").fill("100");
     await page.locator("#min-price").press("Enter");
     await page.waitForURL("**/recherche?categorie=psu&min.price=100");
@@ -141,11 +141,11 @@ test.describe("catalogue", () => {
   }) => {
     await awaitRateBudget(page, 5);
     await page.goto("/recherche?categorie=gpu");
-    await expect(page.getByText("4 produits")).toBeVisible();
+    await expect(page.getByText("4 produits", { exact: true })).toBeVisible();
     await page.locator("#min-memoryGb").fill("12");
     await page.locator("#min-memoryGb").press("Enter");
     await page.waitForURL("**/recherche?categorie=gpu&min.memoryGb=12");
-    await expect(page.getByText("2 produits")).toBeVisible();
+    await expect(page.getByText("2 produits", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^Processeurs/ }).click();
     await page.waitForURL("**/recherche?categorie=cpu");
   });
@@ -156,18 +156,18 @@ test.describe("catalogue", () => {
     await expect(page.getByRole("heading", { name: /Résultats pour « fixture »/ })).toBeVisible();
     await page.getByRole("button", { name: /^Alimentations/ }).click();
     await page.waitForURL("**/recherche?q=fixture&categorie=psu");
-    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByText("3 produits", { exact: true })).toBeVisible();
   });
 
   test("reconditionné : badge, ligne secondaire, meilleur prix neuf inchangé", async ({ page }) => {
     await awaitRateBudget(page, 6);
     await page.goto("/recherche?q=rtx+5070");
-    const card = page.locator("main li.flex").filter({ hasText: "Fixture RTX 5070 12 Go" });
+    const card = page.getByTestId("product-row").filter({ hasText: "Fixture RTX 5070 12 Go" });
     await expect(card).toContainText(/549,00\s*€/);
     await expect(card).toContainText(/Reconditionné dès\s*449,00\s*€/);
 
     await page.goto("/recherche?q=gtx");
-    const only = page.locator("main li.flex").filter({ hasText: "GTX 1660" });
+    const only = page.getByTestId("product-row").filter({ hasText: "GTX 1660" });
     await expect(only).toContainText("Pas d'offre neuve");
     await expect(only).toContainText(/Reconditionné dès\s*129,00\s*€/);
     await expect(only).not.toContainText("marchand");
