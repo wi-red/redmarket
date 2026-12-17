@@ -55,6 +55,7 @@ describe.skipIf(!enabled)("base de données", () => {
         "deal",
         "deal_source",
         "email_token_use",
+        "list_crawl",
         "match_review",
         "merchant",
         "normalization_stats",

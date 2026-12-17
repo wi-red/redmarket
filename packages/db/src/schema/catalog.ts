@@ -91,6 +91,19 @@ export const merchant = pgTable("merchant", {
   duplicateReleasedAt: timestamptz(),
 });
 
+export const listCrawl = pgTable(
+  "list_crawl",
+  {
+    merchantId: smallint()
+      .notNull()
+      .references(() => merchant.id, { onDelete: "cascade" }),
+    url: varchar({ length: 2048 }).notNull(),
+    startedAt: timestamptz(),
+    completedAt: timestamptz(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.url] })],
+);
+
 export const offer = pgTable(
   "offer",
   {
@@ -108,6 +121,7 @@ export const offer = pgTable(
     availability: availability().notNull().default("unknown"),
     condition: itemCondition().notNull().default("new"),
     marketplace: boolean().notNull().default(false),
+    categoryId: smallint().references(() => category.id, { onDelete: "set null" }),
     lastSeenAt: timestamptz().notNull().defaultNow(),
     detailCheckedAt: timestamptz(),
     matchStatus: matchStatus().notNull().default("pending_review"),

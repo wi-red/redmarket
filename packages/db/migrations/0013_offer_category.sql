@@ -1,0 +1,2 @@
+ALTER TABLE "offer" ADD COLUMN "category_id" smallint;--> statement-breakpoint
+ALTER TABLE "offer" ADD CONSTRAINT "offer_category_id_category_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."category"("id") ON DELETE set null ON UPDATE no action;

@@ -92,6 +92,27 @@
       "when": 1797514598607,
       "tag": "0012_merchant_duplicate_released",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797516941984,
+      "tag": "0013_offer_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797516951918,
+      "tag": "0014_categories_split_ssd",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797516971527,
+      "tag": "0015_list_crawl",
+      "breakpoints": true
     }
   ]
 }
