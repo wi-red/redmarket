@@ -1,18 +1,23 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { HttpError } from "../../plugins/errors.ts";
+import { categorySlugsFor, filtersFor } from "./definitions.ts";
+import { buildCategories } from "./facets.ts";
 import { priceIndicator } from "./price-indicator.ts";
+import { parseListQuery } from "./query.ts";
 import { type CatalogRepository, iso, type ProductRow } from "./repository.ts";
 import {
   categoriesSchema,
   dealsQuerySchema,
   dealsSchema,
-  listQuerySchema,
   PAGE_SIZE,
   productDetailSchema,
   productListSchema,
+  rawQuerySchema,
   slugParamsSchema,
 } from "./schemas.ts";
+
+const CATEGORIES_TTL_MS = 60_000;
 
 const summarize = (row: ProductRow) => {
   const { indicator, deltaPct } = priceIndicator({
@@ -38,12 +43,27 @@ export async function registerCatalogRoutes(app: FastifyInstance, repository: Ca
 
   typed.get(
     "/api/products",
-    { schema: { querystring: listQuerySchema, response: { 200: productListSchema } } },
+    { schema: { querystring: rawQuerySchema, response: { 200: productListSchema } } },
     async (request) => {
-      const { q, page, ...filters } = request.query;
-      const terms = (q ?? "").split(/\s+/).filter(Boolean).slice(0, 6);
+      const parsed = parseListQuery(request.query);
+      if (!parsed) {
+        throw new HttpError(400, "validation_error", "Requête invalide");
+      }
+      const terms = (parsed.q ?? "").split(/\s+/).filter(Boolean).slice(0, 6);
+      const { page } = parsed;
       const [{ rows, total }, unmatched] = await Promise.all([
-        repository.listProducts({ terms, page, ...filters }),
+        repository.listProducts({
+          terms,
+          categories: parsed.category ? categorySlugsFor(parsed.category) : undefined,
+          legacy: parsed.legacy,
+          choices: parsed.choices,
+          ranges: parsed.ranges,
+          booleans: parsed.booleans,
+          priceEur: parsed.priceEur,
+          filters: filtersFor(parsed.category) ?? [],
+          sort: parsed.sort,
+          page,
+        }),
         repository.unmatchedOffers(terms),
       ]);
       return {
@@ -116,7 +136,11 @@ export async function registerCatalogRoutes(app: FastifyInstance, repository: Ca
     },
   );
 
-  typed.get("/api/categories", { schema: { response: { 200: categoriesSchema } } }, async () => ({
-    items: await repository.categories(),
-  }));
+  let cached: { at: number; value: Awaited<ReturnType<typeof buildCategories>> } | undefined;
+  typed.get("/api/categories", { schema: { response: { 200: categoriesSchema } } }, async () => {
+    if (!cached || Date.now() - cached.at > CATEGORIES_TTL_MS) {
+      cached = { at: Date.now(), value: await buildCategories(repository) };
+    }
+    return cached.value;
+  });
 }

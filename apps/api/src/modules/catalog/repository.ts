@@ -1,15 +1,19 @@
 import type { Database } from "@redmarket/db";
 import { type SQL, sql } from "drizzle-orm";
+import type { BooleanFilter, ChoiceFilter, FilterDefinition, RangeFilter } from "./definitions.ts";
+import type { ParsedList, Sort } from "./query.ts";
 import { PAGE_SIZE } from "./schemas.ts";
 
 export type ListFilters = {
   terms: string[];
-  category?: string;
-  chip?: string;
-  memoryGb?: number;
-  socket?: string;
-  capacityGb?: number;
-  interface?: string;
+  categories?: string[];
+  legacy: ParsedList["legacy"];
+  choices: ParsedList["choices"];
+  ranges: ParsedList["ranges"];
+  booleans: string[];
+  priceEur: ParsedList["priceEur"];
+  filters: FilterDefinition[];
+  sort: Sort;
   page: number;
 };
 
@@ -54,28 +58,76 @@ const productColumns = sql`
   c.slug as category_slug, c.name as category_name,
   bo.best, bo.merchants, bo.best_refurbished, st.avg30d_cents, st.min30d_cents, hd.history_days`;
 
+const spec = (key: string) => sql`(p.specs -> (${key}::text))`;
+const inList = (values: string[]) =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+
 function listConditions(filters: ListFilters): SQL {
   const conditions: SQL[] = [sql`true`];
   for (const term of filters.terms) {
     conditions.push(sql`(p.brand || ' ' || p.model) ilike ${contains(term)}`);
   }
-  if (filters.category) conditions.push(sql`c.slug = ${filters.category}`);
-  if (filters.chip) conditions.push(sql`p.specs->>'chipModel' ilike ${contains(filters.chip)}`);
-  if (filters.memoryGb !== undefined) {
+  if (filters.categories) conditions.push(sql`c.slug in (${inList(filters.categories)})`);
+  const { legacy } = filters;
+  if (legacy.chip) conditions.push(sql`p.specs->>'chipModel' ilike ${contains(legacy.chip)}`);
+  if (legacy.memoryGb !== undefined) {
     conditions.push(
-      sql`jsonb_typeof(p.specs->'memoryGb') = 'number' and p.specs->'memoryGb' >= to_jsonb(${filters.memoryGb}::int)`,
+      sql`jsonb_typeof(p.specs->'memoryGb') = 'number' and p.specs->'memoryGb' >= to_jsonb(${legacy.memoryGb}::int)`,
     );
   }
-  if (filters.socket)
-    conditions.push(sql`upper(p.specs->>'socket') = ${filters.socket.toUpperCase()}`);
-  if (filters.capacityGb !== undefined) {
+  if (legacy.socket) {
+    conditions.push(sql`upper(p.specs->>'socket') = ${legacy.socket.toUpperCase()}`);
+  }
+  if (legacy.capacityGb !== undefined) {
     conditions.push(
-      sql`jsonb_typeof(p.specs->'capacityGb') = 'number' and p.specs->'capacityGb' >= to_jsonb(${filters.capacityGb}::int)`,
+      sql`jsonb_typeof(p.specs->'capacityGb') = 'number' and p.specs->'capacityGb' >= to_jsonb(${legacy.capacityGb}::int)`,
     );
   }
-  if (filters.interface) conditions.push(sql`p.specs->>'interface' = ${filters.interface}`);
+  if (legacy.interface) conditions.push(sql`p.specs->>'interface' = ${legacy.interface}`);
+
+  for (const filter of filters.filters) {
+    if (filter.kind === "choice") {
+      const values = filters.choices[filter.key];
+      if (!values) continue;
+      conditions.push(
+        filter.array
+          ? sql`jsonb_typeof(${spec(filter.key)}) = 'array' and exists (
+              select 1 from jsonb_array_elements_text(
+                case when jsonb_typeof(${spec(filter.key)}) = 'array' then ${spec(filter.key)} else '[]'::jsonb end
+              ) as e(value) where e.value in (${inList(values)}))`
+          : sql`(p.specs ->> (${filter.key}::text)) in (${inList(values)})`,
+      );
+    } else if (filter.kind === "range") {
+      const range = filters.ranges[filter.key];
+      if (!range) continue;
+      conditions.push(sql`jsonb_typeof(${spec(filter.key)}) = 'number'`);
+      if (range.min !== undefined) {
+        conditions.push(sql`${spec(filter.key)} >= to_jsonb(${range.min}::numeric)`);
+      }
+      if (range.max !== undefined) {
+        conditions.push(sql`${spec(filter.key)} <= to_jsonb(${range.max}::numeric)`);
+      }
+    } else if (filters.booleans.includes(filter.key)) {
+      conditions.push(sql`${spec(filter.key)} = 'true'::jsonb`);
+    }
+  }
+  if (filters.priceEur.min !== undefined) {
+    conditions.push(sql`bo.best >= ${filters.priceEur.min * 100}`);
+  }
+  if (filters.priceEur.max !== undefined) {
+    conditions.push(sql`bo.best <= ${filters.priceEur.max * 100}`);
+  }
   return sql.join(conditions, sql` and `);
 }
+
+const ORDERS: Record<Sort, SQL> = {
+  relevance: sql`(bo.best is null), coalesce(bo.merchants, 0) desc, bo.best asc nulls last, p.brand, p.model, p.slug`,
+  price_asc: sql`bo.best asc nulls last, p.brand, p.model, p.slug`,
+  price_desc: sql`bo.best desc nulls last, p.brand, p.model, p.slug`,
+};
 
 export function createCatalogRepository(db: Database) {
   return {
@@ -87,11 +139,12 @@ export function createCatalogRepository(db: Database) {
         from product p join category c on c.id = p.category_id
         ${bestOffer}
         where ${where}
-        order by bo.best asc nulls last, p.brand, p.model, p.slug
+        order by ${ORDERS[filters.sort]}
         limit ${PAGE_SIZE} offset ${offset}`);
       const count = await db.execute<{ total: number }>(sql`
         select count(*)::int as total
         from product p join category c on c.id = p.category_id
+        ${bestOffer}
         where ${where}`);
       return { rows: rows.rows, total: count.rows[0]?.total ?? 0 };
     },
@@ -183,10 +236,60 @@ export function createCatalogRepository(db: Database) {
     },
 
     async categories() {
-      const result = await db.execute<{ slug: string; name: string }>(
-        sql`select slug, name from category order by name`,
-      );
+      const result = await db.execute<{ slug: string; name: string; product_count: number }>(sql`
+        select c.slug, c.name, count(p.id)::int as product_count
+        from category c left join product p on p.category_id = c.id
+        group by c.id order by c.name`);
       return result.rows;
+    },
+
+    async choiceFacet(slugs: string[], filter: ChoiceFilter) {
+      const result = filter.array
+        ? await db.execute<{ value: string; n: number }>(sql`
+            select e.value, count(*)::int as n
+            from product p join category c on c.id = p.category_id
+            cross join lateral jsonb_array_elements_text(
+              case when jsonb_typeof(${spec(filter.key)}) = 'array' then ${spec(filter.key)} else '[]'::jsonb end
+            ) as e(value)
+            where c.slug in (${inList(slugs)})
+            group by e.value`)
+        : await db.execute<{ value: string; n: number }>(sql`
+            select p.specs ->> (${filter.key}::text) as value, count(*)::int as n
+            from product p join category c on c.id = p.category_id
+            where c.slug in (${inList(slugs)})
+              and jsonb_typeof(${spec(filter.key)}) in ('string', 'number')
+            group by 1`);
+      return result.rows;
+    },
+
+    async rangeFacet(slugs: string[], filter: RangeFilter) {
+      const result = await db.execute<{ min: string | null; max: string | null }>(sql`
+        select min(case when jsonb_typeof(${spec(filter.key)}) = 'number' then (p.specs ->> (${filter.key}::text))::numeric end) as min,
+          max(case when jsonb_typeof(${spec(filter.key)}) = 'number' then (p.specs ->> (${filter.key}::text))::numeric end) as max
+        from product p join category c on c.id = p.category_id
+        where c.slug in (${inList(slugs)}) and jsonb_typeof(${spec(filter.key)}) = 'number'`);
+      const row = result.rows[0];
+      return {
+        min: row?.min == null ? null : Number(row.min),
+        max: row?.max == null ? null : Number(row.max),
+      };
+    },
+
+    async booleanFacet(slugs: string[], filter: BooleanFilter) {
+      const result = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n
+        from product p join category c on c.id = p.category_id
+        where c.slug in (${inList(slugs)}) and ${spec(filter.key)} = 'true'::jsonb`);
+      return result.rows[0]?.n ?? 0;
+    },
+
+    async priceRange(slugs: string[]) {
+      const result = await db.execute<{ min: number | null; max: number | null }>(sql`
+        select min(bo.best)::int as min, max(bo.best)::int as max
+        from product p join category c on c.id = p.category_id
+        ${bestOffer}
+        where c.slug in (${inList(slugs)})`);
+      return { min: result.rows[0]?.min ?? null, max: result.rows[0]?.max ?? null };
     },
   };
 }

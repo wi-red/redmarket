@@ -20,7 +20,7 @@ insert into product (category_id, brand, model, slug, specs)
 select c.id, 'Fixture', 'SSD NVMe ' || n || ' Go', 'fixture-ssd-' || n,
   jsonb_build_object('capacityGb', n, 'interface', 'nvme', 'formFactor', 'm2')
 from category c, generate_series(100, 129) as n
-where c.slug = 'ssd';
+where c.slug = 'ssd-nvme';
 
 insert into offer (id, merchant_id, merchant_sku, product_id, url, title, price_cents, currency,
   availability, last_seen_at, match_status, match_method)

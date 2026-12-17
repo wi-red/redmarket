@@ -98,10 +98,10 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
     await addProduct("pct", "50% off_x", "cpu", { socket: "AM5" }, [
       { merchant: merchantA, cents: 20_000 },
     ]);
-    await addProduct("plain", "50 xoff", "ssd", { capacityGb: 2000, interface: "nvme" }, [
+    await addProduct("plain", "50 xoff", "ssd-nvme", { capacityGb: 2000, interface: "nvme" }, [
       { merchant: merchantA, cents: 15_000 },
     ]);
-    await addProduct("sata", "SATA 500", "ssd", { capacityGb: 500, interface: "sata" }, [
+    await addProduct("sata", "SATA 500", "ssd-sata", { capacityGb: 500, interface: "sata" }, [
       { merchant: merchantB, cents: 4_000 },
     ]);
     await addProduct("good", "Prix bon", "cpu", { socket: "AM4" }, [
@@ -115,6 +115,27 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
     ]);
     await addProduct("young", "Prix récent", "cpu", { socket: "AM4" }, [
       { merchant: merchantA, cents: 9_000 },
+    ]);
+    const psu = (key: string, watts: number, certification: string, cents: number) =>
+      addProduct(key, `PSU ${watts}`, "psu", { watts, certification, modular: "full" }, [
+        { merchant: merchantA, cents },
+      ]);
+    await psu("psu650", 650, "gold", 9_000);
+    await psu("psu850", 850, "gold", 12_000);
+    await psu("psu1000", 1000, "platinum", 20_000);
+    await psu("psu500", 500, "bronze", 5_000);
+    await addProduct(
+      "case1",
+      "Case Alpha",
+      "case",
+      { motherboardFormats: ["atx", "micro-atx", "mini-itx"] },
+      [{ merchant: merchantA, cents: 8_000 }],
+    );
+    await addProduct("case2", "Case Beta", "case", { motherboardFormats: ["mini-itx"] }, [
+      { merchant: merchantA, cents: 7_000 },
+    ]);
+    await addProduct("igp", "Ryzen igp", "cpu", { socket: "AM7", igp: true }, [
+      { merchant: merchantA, cents: 15_000 },
     ]);
     for (const key of ["good", "normal", "high"]) {
       await addHistory(key, 20, 10_000);
@@ -267,7 +288,7 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
 
     it("pagination bornée à 24 par page et 50 pages", async () => {
       const first = await get(`/api/products?q=${tag}`);
-      expect(first.body).toMatchObject({ page: 1, pageSize: 24, total: 10, totalPages: 1 });
+      expect(first.body).toMatchObject({ page: 1, pageSize: 24, total: 17, totalPages: 1 });
       const beyond = await get(`/api/products?q=${tag}&page=2`);
       expect(beyond.body.items).toEqual([]);
       expect((await get(`/api/products?page=51`)).status).toBe(400);
@@ -385,7 +406,163 @@ describe.skipIf(!integrationEnabled)("catalogue public", () => {
     it("liste les catégories", async () => {
       const { body } = await get(`/api/categories`);
       expect((body.items as Row[]).map((item) => item.slug)).toEqual(
-        expect.arrayContaining(["gpu", "cpu", "ssd"]),
+        expect.arrayContaining(["gpu", "cpu", "ssd-nvme", "ssd-sata"]),
+      );
+    });
+  });
+
+  describe("filtres par catégorie", () => {
+    const list = (query: string) => get(`/api/products?q=${tag}&${query}`);
+    const modelsOf = (body: Row) => (body.items as Row[]).map((item) => item.name as string).sort();
+
+    it("choix multiple : plusieurs valeurs d'une même clé s'additionnent", async () => {
+      const { status, body } = await list(
+        "category=psu&f.certification=gold&f.certification=platinum",
+      );
+      expect(status).toBe(200);
+      expect(modelsOf(body)).toEqual([`${tag} PSU 1000`, `${tag} PSU 650`, `${tag} PSU 850`]);
+      expect(modelsOf((await list("category=psu&f.certification=bronze")).body)).toEqual([
+        `${tag} PSU 500`,
+      ]);
+    });
+
+    it("plage numérique, bornes incluses, et plage de prix en euros", async () => {
+      expect(modelsOf((await list("category=psu&min.watts=650&max.watts=850")).body)).toEqual([
+        `${tag} PSU 650`,
+        `${tag} PSU 850`,
+      ]);
+      expect(modelsOf((await list("category=psu&min.price=100&max.price=130")).body)).toEqual([
+        `${tag} PSU 850`,
+      ]);
+    });
+
+    it("tableau : le filtre signifie « contient »", async () => {
+      expect(modelsOf((await list("category=case&f.motherboardFormats=atx")).body)).toEqual([
+        `${tag} Case Alpha`,
+      ]);
+      expect(
+        modelsOf(
+          (await list("category=case&f.motherboardFormats=atx&f.motherboardFormats=mini-itx")).body,
+        ),
+      ).toEqual([`${tag} Case Alpha`, `${tag} Case Beta`]);
+    });
+
+    it("booléen : seule la valeur true est acceptée", async () => {
+      expect(modelsOf((await list("category=cpu&f.igp=true")).body)).toEqual([`${tag} Ryzen igp`]);
+      expect((await list("category=cpu&f.igp=false")).status).toBe(400);
+    });
+
+    it("tri par prix croissant et décroissant", async () => {
+      const asc = await list("category=psu&sort=price_asc");
+      expect((asc.body.items as Row[]).map((item) => item.bestPriceCents)).toEqual([
+        5_000, 9_000, 12_000, 20_000,
+      ]);
+      const desc = await list("category=psu&sort=price_desc");
+      expect((desc.body.items as Row[]).map((item) => item.bestPriceCents)).toEqual([
+        20_000, 12_000, 9_000, 5_000,
+      ]);
+      expect((await list("sort=hasard")).status).toBe(400);
+    });
+
+    it("refuse les clés inconnues, hors catégorie ou hors liste", async () => {
+      for (const query of [
+        "category=psu&f.socket=AM5",
+        "f.certification=gold",
+        "category=psu&f.certification=diamant",
+        "category=psu&min.watts=abc",
+        "category=psu&max.watts=99999",
+        "category=psu&min.inconnu=1",
+        "category=psu&f.__proto__=x",
+        "category=cpu&f.socket=AM5%27%20OR%20%271%27%3D%271",
+      ]) {
+        expect((await list(query)).status, query).toBe(400);
+      }
+    });
+
+    it("une injection dans une valeur n'a aucun effet", async () => {
+      const open = await list("category=cpu&f.socket=AM5%20OR%201");
+      expect(open.status).toBe(200);
+      expect(open.body.items).toEqual([]);
+      const text = await get(`/api/products?q=${encodeURIComponent("'; drop table product; --")}`);
+      expect(text.status).toBe(200);
+      expect(text.body.items).toEqual([]);
+      expect(modelsOf((await list("category=psu")).body)).toHaveLength(4);
+    });
+
+    it("category=ssd renvoie les deux catégories SSD et garde les anciens paramètres", async () => {
+      expect(modelsOf((await list("category=ssd")).body)).toEqual([
+        `${tag} 50 xoff`,
+        `${tag} SATA 500`,
+      ]);
+      expect(modelsOf((await list("category=ssd&interface=sata")).body)).toEqual([
+        `${tag} SATA 500`,
+      ]);
+      expect(modelsOf((await list("category=ssd&f.interface=nvme")).body)).toEqual([
+        `${tag} 50 xoff`,
+      ]);
+    });
+
+    it("facettes cohérentes avec les résultats", async () => {
+      const { body } = await get(`/api/categories`);
+      const items = body.items as {
+        slug: string;
+        productCount: number;
+        group: string;
+        filters: Row[];
+      }[];
+      const psu = items.find((item) => item.slug === "psu");
+      expect(psu?.group).toBe("alimentation-boitier");
+      const total = (await get(`/api/products?category=psu`)).body.total;
+      expect(psu?.productCount).toBe(total);
+
+      const certification = psu?.filters.find((filter) => filter.key === "certification") as {
+        param: string;
+        options: { value: string; label: string; count: number }[];
+      };
+      expect(certification.options.find((option) => option.value === "gold")?.label).toBe(
+        "80+ Gold",
+      );
+      for (const option of certification.options) {
+        const result = await get(
+          `/api/products?category=psu&${certification.param}=${option.value}`,
+        );
+        expect(result.body.total, option.value).toBe(option.count);
+      }
+
+      const watts = psu?.filters.find((filter) => filter.key === "watts") as {
+        paramMin: string;
+        min: number;
+        max: number;
+      };
+      expect(watts.min).toBeLessThanOrEqual(500);
+      expect(watts.max).toBeGreaterThanOrEqual(1000);
+      const atMin = await get(`/api/products?category=psu&${watts.paramMin}=${watts.max}`);
+      expect(atMin.body.total).toBeGreaterThanOrEqual(1);
+
+      const cases = items.find((item) => item.slug === "case");
+      const formats = cases?.filters.find((filter) => filter.key === "motherboardFormats") as {
+        param: string;
+        options: { value: string; count: number }[];
+      };
+      for (const option of formats.options) {
+        const result = await get(`/api/products?category=case&${formats.param}=${option.value}`);
+        expect(result.body.total, option.value).toBe(option.count);
+      }
+
+      const cpu = items.find((item) => item.slug === "cpu");
+      const igp = cpu?.filters.find((filter) => filter.key === "igp") as { count: number };
+      expect((await get(`/api/products?category=cpu&f.igp=true`)).body.total).toBe(igp.count);
+
+      const groups = body.groups as { slug: string; categories: string[] }[];
+      expect(groups.map((group) => group.slug)).toEqual([
+        "composants",
+        "stockage",
+        "alimentation-boitier",
+        "refroidissement",
+        "ecrans",
+      ]);
+      expect(groups.flatMap((group) => group.categories).sort()).toEqual(
+        items.map((item) => item.slug).sort(),
       );
     });
   });
