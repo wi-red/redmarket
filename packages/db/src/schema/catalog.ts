@@ -29,6 +29,7 @@ export const availability = pgEnum("availability", [
 ]);
 export const matchStatus = pgEnum("match_status", ["matched", "pending_review", "rejected"]);
 export const matchMethod = pgEnum("match_method", ["ean", "sku", "mpn", "fuzzy", "manual", "llm"]);
+export const itemCondition = pgEnum("item_condition", ["new", "refurbished", "used"]);
 export const reviewStatus = pgEnum("review_status", ["open", "resolved"]);
 
 export const category = pgTable("category", {
@@ -102,7 +103,9 @@ export const offer = pgTable(
     priceCents: integer().notNull(),
     currency: char({ length: 3 }).notNull(),
     availability: availability().notNull().default("unknown"),
+    condition: itemCondition().notNull().default("new"),
     lastSeenAt: timestamptz().notNull().defaultNow(),
+    detailCheckedAt: timestamptz(),
     matchStatus: matchStatus().notNull().default("pending_review"),
     matchMethod: matchMethod(),
     matchConfidence: real(),
@@ -112,6 +115,7 @@ export const offer = pgTable(
     unique("offer_merchant_sku_unique").on(t.merchantId, t.merchantSku),
     index("offer_product_id_idx").on(t.productId),
     index("offer_match_status_idx").on(t.matchStatus),
+    index("offer_merchant_seen_idx").on(t.merchantId, t.lastSeenAt),
     check("offer_price_non_negative", sql`${t.priceCents} >= 0`),
     check("offer_url_https", sql`${t.url} like 'https://%'`),
     check(

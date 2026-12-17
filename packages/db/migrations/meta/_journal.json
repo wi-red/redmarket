@@ -36,6 +36,13 @@
       "when": 1797499562322,
       "tag": "0004_scraper_delete_product",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797510105441,
+      "tag": "0005_offer_condition",
+      "breakpoints": true
     }
   ]
 }
