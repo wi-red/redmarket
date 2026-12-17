@@ -86,7 +86,7 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | E1.7 | Contrôle des 6 produits comparés, en commençant par l'ASUS RX 9060 XT (881 à 1 050 €, anormal) : bundle, PC complet ou erreur de rapprochement ? Exclure bundles et PC complets du rapprochement avec un composant seul | scraping | Fait |
 | E1.8 | Rythme du scraper : une requête toutes les 15 à 20 s par site, fiches ouvertes en continu (fin du plafond de 6 fiches par passage) | scraping | Fait |
 | E1.9 | Reconditionnés : détection, badge « Reconditionné » (API + front), exclus du meilleur prix du neuf | scraping, back, front | Fait |
-| E1.10 | Pagination des listes marchands (seule la page 1 est lue : 12 à 63 produits par liste) | scraping | En cours |
+| E1.10 | Pagination des listes marchands (seule la page 1 est lue : 12 à 63 produits par liste) | scraping | Fait (6 marchands sur 8 ; LDLC et Rue du Commerce chargent la page 2 en JS) |
 
 ## Demandes de l'utilisateur pour la suite (2026-12-17, à planifier après le lot 2 sauf avis contraire)
 - **Catégories** : tous les composants usuels d'un PC : boîtiers, alimentations, SSD NVMe et SSD SATA séparés, disques durs, cartes mères, RAM, refroidissement (ventirads, watercooling AIO, ventilateurs), pâte thermique, écrans, etc. Sous-catégories et filtres usuels : formats (ATX, Micro-ATX, Mini-ITX, E-ATX), sockets (AM4, AM5, LGA1700, LGA1851), chipsets, type et fréquence de RAM (DDR4, DDR5), puissance et certification d'alimentation (80+ Bronze à Titanium, modulaire), capacité, interface PCIe Gen, etc. Le maximum de possibilités, sans rendre l'interface illisible.
@@ -97,7 +97,7 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 ## Suite : tâches dans l'ordre (2026-12-17, ordre décidé par l'utilisateur : des petites aux grosses)
 | # | Tâche | Qui | Statut |
 |---|---|---|---|
-| S1 | Pagination (E1.10) | scraping | En cours |
+| S1 | Pagination (E1.10) | scraping | Fait |
 | S2 | Toutes les catégories et sous-catégories : collecte et specs | scraping | À faire |
 | S3 | Filtres par catégorie dans l'API | back | À faire |
 | S4 | Filtres dans le front | front | À faire |
