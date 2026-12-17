@@ -1,9 +1,19 @@
 export type Condition = "new" | "refurbished" | "used";
 
-const UNIT_CATEGORIES = new Set(["gpu", "cpu", "ssd", "hdd", "motherboard", "psu", "case"]);
+const UNIT_CATEGORIES = new Set([
+  "gpu",
+  "cpu",
+  "ssd",
+  "ssd-nvme",
+  "ssd-sata",
+  "hdd",
+  "motherboard",
+  "psu",
+  "case",
+]);
 
 const ALWAYS_BUNDLE =
-  /\b(?:bundle|combo)\b|\+\s?(?:carte mère|motherboard|ram|ddr[45]|jeu|game|clavier|souris)/iu;
+  /\bbundle\b|\+\s?(?:carte mère|motherboard|ram|ddr[45]|jeu|game|clavier|souris)/iu;
 
 const MULTI_PACK = /\((?:x|lot de|pack de)\s?\d+\)|\b(?:pack|kit|lot|coffret)\b/iu;
 
@@ -15,6 +25,7 @@ const FOR_A_PC =
 
 export function isBundleOrComplete(title: string, category?: string): boolean {
   const withoutUsage = title.replace(FOR_A_PC, " ");
+  if (category !== "motherboard" && /\bcombo\b/i.test(title)) return true;
   if (ALWAYS_BUNDLE.test(title) || COMPLETE_PC.test(withoutUsage)) return true;
   const soldPerUnit = category === undefined || UNIT_CATEGORIES.has(category);
   return soldPerUnit && MULTI_PACK.test(title);

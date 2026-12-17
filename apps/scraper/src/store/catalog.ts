@@ -3,6 +3,7 @@ import {
   type Database,
   deal,
   dealSource,
+  listCrawl,
   merchant,
   offer,
   product,
@@ -24,6 +25,41 @@ type Executor = Database | Tx;
 export async function loadMerchant(db: Database, slug: string) {
   const [row] = await db.select().from(merchant).where(eq(merchant.slug, slug)).limit(1);
   return row ?? null;
+}
+
+export type ListState = { startedAt: number | null; completedAt: number | null };
+
+export async function loadListStates(db: Database, merchantId: number) {
+  const rows = await db.select().from(listCrawl).where(eq(listCrawl.merchantId, merchantId));
+  return new Map<string, ListState>(
+    rows.map((row) => [
+      row.url,
+      {
+        startedAt: row.startedAt?.getTime() ?? null,
+        completedAt: row.completedAt?.getTime() ?? null,
+      },
+    ]),
+  );
+}
+
+export async function markListStarted(db: Database, merchantId: number, url: string, at: Date) {
+  await db
+    .insert(listCrawl)
+    .values({ merchantId, url, startedAt: at })
+    .onConflictDoUpdate({
+      target: [listCrawl.merchantId, listCrawl.url],
+      set: { startedAt: at },
+    });
+}
+
+export async function markListCompleted(db: Database, merchantId: number, url: string, at: Date) {
+  await db
+    .insert(listCrawl)
+    .values({ merchantId, url, startedAt: at, completedAt: at })
+    .onConflictDoUpdate({
+      target: [listCrawl.merchantId, listCrawl.url],
+      set: { completedAt: at },
+    });
 }
 
 export async function loadDealSource(db: Database, slug: string) {
@@ -107,7 +143,7 @@ async function findByMpn(db: Executor, mpn: string, brand: string) {
   return row?.productId ?? null;
 }
 
-async function mergeProductSpecs(db: Executor, productId: string, specs: Specs) {
+export async function mergeProductSpecs(db: Executor, productId: string, specs: Specs) {
   if (Object.keys(specs).length === 0) return;
   await db
     .update(product)
@@ -240,6 +276,7 @@ export async function upsertOffers(
   db: Database,
   merchantId: number,
   offers: Offer[],
+  categoryOf?: (offer: Offer) => number | undefined,
 ): Promise<StoredOffer[]> {
   if (offers.length === 0) return [];
   return db.transaction(async (tx) => {
@@ -290,6 +327,7 @@ export async function upsertOffers(
             currency: entry.currency,
             availability: entry.availability,
             condition: entry.condition,
+            categoryId: categoryOf?.(entry),
             lastSeenAt: now,
           })
           .returning({ id: offer.id });
@@ -317,6 +355,7 @@ export async function upsertOffers(
           currency: entry.currency,
           availability: entry.availability,
           condition: entry.condition,
+          ...(categoryOf?.(entry) ? { categoryId: categoryOf(entry) } : {}),
           lastSeenAt: now,
         })
         .where(eq(offer.id, current.id));

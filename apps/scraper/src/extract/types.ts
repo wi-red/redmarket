@@ -1,8 +1,24 @@
 import { safeText } from "@redmarket/shared";
 import { z } from "zod";
 
-export const CATEGORY_SLUGS = ["gpu", "cpu", "ssd"] as const;
+export const CATEGORY_SLUGS = [
+  "gpu",
+  "cpu",
+  "motherboard",
+  "ram",
+  "ssd-nvme",
+  "ssd-sata",
+  "hdd",
+  "psu",
+  "case",
+  "cpu-air-cooler",
+  "aio-cooler",
+  "case-fan",
+  "thermal-paste",
+  "monitor",
+] as const;
 export type CategorySlug = (typeof CATEGORY_SLUGS)[number];
+export type ListCategory = CategorySlug | "ssd" | "cooler";
 
 export const AVAILABILITIES = ["in_stock", "out_of_stock", "preorder", "unknown"] as const;
 export type Availability = (typeof AVAILABILITIES)[number];

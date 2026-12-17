@@ -17,7 +17,7 @@ describe("pc21", () => {
 
   it("n'inclut que des offres valides et sans prix sur demande", () => {
     for (const list of pc21.lists) {
-      const candidates = pc21.parseList(fixture(`pc21-${list.category}.html`));
+      const candidates = pc21.parseList(fixture(`pc21-${list.category}.html`), list.category);
       expect(candidates.length).toBeGreaterThan(4);
       for (const candidate of candidates) {
         expect(classifyCandidate(pc21, candidate, list.category).kind).toBe("offer");

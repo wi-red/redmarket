@@ -2,7 +2,15 @@ import { createDb, merchant, offer, product } from "@redmarket/db";
 import { loadEnv, scraperEnvSchema } from "@redmarket/shared";
 import { eq, isNull, sql } from "drizzle-orm";
 import { detectCondition, isBundleOrComplete } from "./extract/exclusion.ts";
-import { classifyTitle, displayModel, extractSpecs, normalizeBrand } from "./normalize/specs.ts";
+import type { CategorySlug } from "./extract/types.ts";
+import {
+  classifyTitle,
+  cleanSpecs,
+  displayModel,
+  extractSpecs,
+  mergeSpecs,
+  normalizeBrand,
+} from "./normalize/specs.ts";
 import {
   categoryIds,
   deleteOffersWithProducts,
@@ -115,6 +123,42 @@ try {
     });
     created += 1;
   }
+  const slugById = new Map<number, CategorySlug>();
+  for (const [slug, id] of categories) slugById.set(id, slug as CategorySlug);
+  let specsRefreshed = 0;
+  let moved = 0;
+  for (const row of await db
+    .select({
+      id: product.id,
+      categoryId: product.categoryId,
+      brand: product.brand,
+      model: product.model,
+      specs: product.specs,
+    })
+    .from(product)) {
+    let slug = slugById.get(row.categoryId);
+    if (!slug) continue;
+    const text = `${row.brand === "Inconnu" ? "" : row.brand} ${row.model}`.trim();
+    const detected = classifyTitle(text);
+    const storage = ["ssd-nvme", "ssd-sata"];
+    let categoryId = row.categoryId;
+    if (detected && storage.includes(slug) && storage.includes(detected) && detected !== slug) {
+      slug = detected;
+      categoryId = categories.get(detected) as number;
+      moved += 1;
+    }
+    const current = cleanSpecs(slug, row.specs as Record<string, unknown>);
+    const specs = mergeSpecs(current, extractSpecs(slug, text));
+    if (categoryId !== row.categoryId || JSON.stringify(specs) !== JSON.stringify(row.specs)) {
+      await db.update(product).set({ categoryId, specs }).where(eq(product.id, row.id));
+      specsRefreshed += 1;
+    }
+  }
+  await db.execute(sql`
+    update offer set category_id = product.category_id
+    from product where offer.product_id = product.id
+      and offer.category_id is distinct from product.category_id
+  `);
   const all = await db.select({ id: product.id }).from(product);
   await recomputeStats(
     db,
@@ -126,6 +170,8 @@ try {
       before,
       after,
       renamed,
+      specsRefreshed,
+      categoryMoves: moved,
       linkedNow: created,
       skipped,
       bundlesDeleted: bundles.length,

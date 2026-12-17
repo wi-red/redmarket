@@ -5,17 +5,22 @@ import { detectEmptyPageChallenge } from "../block.ts";
 import { classifyCandidate } from "../extract/classify.ts";
 import { detectCondition } from "../extract/exclusion.ts";
 import { findNextPage, MAX_PAGES_PER_LIST } from "../extract/pagination.ts";
-import type { CategorySlug, Offer } from "../extract/types.ts";
+import type { CategorySlug, ListCategory, Offer } from "../extract/types.ts";
 import { createPoliteFetcher } from "../fetcher.ts";
-import { crossKey } from "../normalize/cross.ts";
-import { classifyTitle, extractSpecs } from "../normalize/specs.ts";
+import { CROSS_CATEGORIES, crossKey } from "../normalize/cross.ts";
+import { classifyTitle, extractSpecs, resolveCategory } from "../normalize/specs.ts";
 import type { Pacer } from "../pacer.ts";
 import {
   categoryIds,
   ensureProduct,
+  type ListState,
+  loadListStates,
   loadMerchant,
   markDetailChecked,
+  markListCompleted,
+  markListStarted,
   markMarketplace,
+  mergeProductSpecs,
   neverOpenedOffers,
   type OfferRow,
   oldestStaleOffer,
@@ -34,7 +39,7 @@ export const DETAILS_PER_LIST_PAGE = 2;
 export type StepResult =
   | {
       kind: "list";
-      category: CategorySlug;
+      category: ListCategory;
       page: number;
       finished: boolean;
       offers: number;
@@ -92,17 +97,33 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
   });
   const lastListAt = new Map<string, number>();
   let consecutiveErrors = 0;
-  let startedSuccessAt: number | null = null;
+  let listStates: Map<string, ListState> | null = null;
   let traversal: Traversal | null = null;
   let detailsSincePage = 0;
   let cross: { at: number; counts: Map<string, number> } | null = null;
   let categories: Map<string, number> | null = null;
 
+  function listDue(url: string): boolean {
+    const last = lastListAt.get(url);
+    if (last !== undefined) return now() - last >= listInterval;
+    const state = listStates?.get(url);
+    if (!state?.completedAt) return true;
+    if (state.startedAt !== null && state.startedAt > state.completedAt) return true;
+    return now() - state.completedAt >= listInterval;
+  }
+
+  function categorySlug(row: OfferRow, ids: Map<string, number>): CategorySlug | null {
+    if (row.categoryId) {
+      for (const [slug, id] of ids) if (id === row.categoryId) return slug as CategorySlug;
+    }
+    return classifyTitle(row.title);
+  }
+
   async function crossCounts(merchantId: number) {
     if (cross && now() - cross.at < 3_600_000) return cross.counts;
     const counts = new Map<string, number>();
     for (const title of await titlesOfOtherMerchants(db, merchantId)) {
-      for (const category of ["gpu", "cpu", "ssd"] as const) {
+      for (const category of CROSS_CATEGORIES) {
         const key = crossKey(category, title);
         if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
       }
@@ -125,6 +146,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     lastListAt.set(state.list.url, now());
     traversal = null;
     consecutiveErrors = 0;
+    await markListCompleted(db, merchantId, state.list.url, new Date(now()));
     await setMerchantStatus(db, merchantId, { status: "ok", success: true });
   }
 
@@ -155,7 +177,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
         );
       return { kind: "error", reason: result.message };
     }
-    const candidates = adapter.parseList(result.text);
+    const candidates = adapter.parseList(result.text, list.category);
     if (candidates.length === 0) {
       if (!first) {
         await finishTraversal(merchantId, state);
@@ -180,12 +202,18 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     let invalid = 0;
     for (const candidate of candidates) {
       const classified = classifyCandidate(adapter, candidate, list.category);
-      if (classified.kind === "offer") offers.set(classified.offer.sku, classified.offer);
+      if (classified.kind === "offer" && !resolveCategory(classified.offer.title, list.category)) {
+        invalid += 1;
+      } else if (classified.kind === "offer") offers.set(classified.offer.sku, classified.offer);
       else if (classified.kind === "excluded") excluded += 1;
       else invalid += 1;
     }
     categories ??= await categoryIds(db);
-    const stored = repeated ? [] : await upsertOffers(db, merchantId, [...offers.values()]);
+    const categoryOf = (entry: Offer) =>
+      categories?.get(resolveCategory(entry.title, list.category) ?? "");
+    const stored = repeated
+      ? []
+      : await upsertOffers(db, merchantId, [...offers.values()], categoryOf);
     const affected: string[] = [];
     let created = 0;
     for (const entry of stored) {
@@ -195,9 +223,9 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
         if (entry.priceChanged) affected.push(entry.productId);
         continue;
       }
-      const category = classifyTitle(offer.title) ?? list.category;
-      const categoryId = categories.get(category);
-      if (!categoryId) continue;
+      const category = resolveCategory(offer.title, list.category);
+      const categoryId = category ? categories.get(category) : undefined;
+      if (!category || !categoryId) continue;
       const ensured = await ensureProduct(db, {
         offerId: entry.id,
         merchantSlug: adapter.slug,
@@ -264,7 +292,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     return next;
   }
 
-  function emptyPage(category: CategorySlug, page: number): StepResult {
+  function emptyPage(category: ListCategory, page: number): StepResult {
     return {
       kind: "list",
       category,
@@ -280,11 +308,12 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
   async function pickDetail(merchantId: number): Promise<OfferRow | null> {
     const fresh = await neverOpenedOffers(db, merchantId, 300);
     if (fresh.length > 0) {
+      categories ??= await categoryIds(db);
       const counts = await crossCounts(merchantId);
       let best = fresh[0] as OfferRow;
       let bestScore = -1;
       for (const row of fresh) {
-        const category = classifyTitle(row.title);
+        const category = categorySlug(row, categories as Map<string, number>);
         const key = category ? crossKey(category, row.title) : null;
         const score = key ? (counts.get(key) ?? 0) : 0;
         if (score > bestScore) {
@@ -344,8 +373,9 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     const affected: string[] = [];
     if (stored?.productId) affected.push(stored.productId);
     let matched = false;
-    const category = classifyTitle(row.title);
+    let productNow = stored?.productId ?? row.productId;
     categories ??= await categoryIds(db);
+    const category = categorySlug(row, categories);
     const categoryId = category ? categories.get(category) : undefined;
     if (
       category &&
@@ -363,13 +393,17 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
         brand: detail.brand,
         ean: detail.ean,
         mpn: detail.mpn,
-        specs: extractSpecs(category, row.title),
+        specs: extractSpecs(category, row.title, detail.specsText),
         condition,
       });
       if (ensured.productId) {
+        productNow = ensured.productId;
         affected.push(ensured.productId);
         matched = ensured.method !== "sku";
       }
+    }
+    if (category && detail.specsText && productNow) {
+      await mergeProductSpecs(db, productNow, extractSpecs(category, row.title, detail.specsText));
     }
     await recomputeStats(db, affected);
     return { kind: "detail", offerId: row.id, matched, priceUpdated };
@@ -383,7 +417,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
         reason: !row ? "marchand inconnu" : row.duplicateOfId !== null ? "doublon" : "désactivé",
       };
     }
-    startedSuccessAt ??= row.lastSuccessAt?.getTime() ?? 0;
+    listStates ??= await loadListStates(db, row.id);
     if (traversal) {
       if (detailsSincePage < DETAILS_PER_LIST_PAGE) {
         const target = await pickDetail(row.id);
@@ -395,8 +429,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
       return doListPage(row.id, traversal);
     }
     for (const list of adapter.lists) {
-      const last = lastListAt.get(list.url) ?? startedSuccessAt;
-      if (now() - last >= listInterval) {
+      if (listDue(list.url)) {
         traversal = {
           list,
           url: list.url,
@@ -405,6 +438,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
           seenSkus: new Set(),
         };
         detailsSincePage = 0;
+        await markListStarted(db, row.id, list.url, new Date(now()));
         return doListPage(row.id, traversal);
       }
     }

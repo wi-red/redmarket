@@ -18,6 +18,30 @@ export const ldlc: MerchantAdapter = {
     },
     { category: "cpu", url: `${ORIGIN}/informatique/pieces-informatique/processeur/c4300/` },
     { category: "ssd", url: `${ORIGIN}/informatique/pieces-informatique/disque-ssd/c4698/` },
+    {
+      category: "motherboard",
+      url: `${ORIGIN}/informatique/pieces-informatique/carte-mere/c4293/`,
+    },
+    { category: "ram", url: `${ORIGIN}/informatique/pieces-informatique/memoire-pc/c4703/` },
+    {
+      category: "hdd",
+      url: `${ORIGIN}/informatique/pieces-informatique/disque-dur-interne/c4697/`,
+    },
+    { category: "psu", url: `${ORIGIN}/informatique/pieces-informatique/alimentation-pc/c4289/` },
+    { category: "case", url: `${ORIGIN}/informatique/pieces-informatique/boitier-pc/c4678/` },
+    {
+      category: "cpu-air-cooler",
+      url: `${ORIGIN}/informatique/pieces-informatique/radiateur-processeur/c4712/`,
+    },
+    {
+      category: "aio-cooler",
+      url: `${ORIGIN}/informatique/pieces-informatique/watercooling/c4715/`,
+    },
+    {
+      category: "thermal-paste",
+      url: `${ORIGIN}/informatique/pieces-informatique/pate-thermique/c4707/`,
+    },
+    { category: "monitor", url: `${ORIGIN}/informatique/peripherique-pc/moniteur-pc/c4623/` },
   ],
   skuFromUrl,
   parseList: (html) =>

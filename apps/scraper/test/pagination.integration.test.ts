@@ -182,6 +182,31 @@ run("parcours des pages de liste", () => {
     expect(await offers(slug)).toBe(50);
   });
 
+  it("reprend un parcours interrompu au démarrage suivant", async () => {
+    const slug = await merchant("g");
+    const serve = (page: number) => pageHtml(slug, page, page < 4);
+    const first = crawl(slug, serve);
+    const firstKinds: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const result = await first.step();
+      firstKinds.push(result.kind === "list" ? `L${result.page}` : result.kind);
+    }
+    expect(firstKinds).toEqual(["L1", "detail", "detail", "L2", "detail"]);
+    const restarted = crawl(slug, serve);
+    const result = await restarted.step();
+    expect(result).toMatchObject({ kind: "list", page: 1 });
+  });
+
+  it("ne relance pas une liste terminée depuis moins de 6 h après un redémarrage", async () => {
+    const slug = await merchant("h");
+    const serve = (page: number) => pageHtml(slug, page, page < 2);
+    const first = crawl(slug, serve);
+    await listSteps(first);
+    const restarted = crawl(slug, serve);
+    const result = await restarted.step();
+    expect(result.kind).not.toBe("list");
+  });
+
   it("alterne une page de liste pour deux fiches", async () => {
     const slug = await merchant("f");
     const crawler = crawl(slug, (page) => pageHtml(slug, page, page < 4));

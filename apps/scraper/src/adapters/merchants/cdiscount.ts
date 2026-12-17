@@ -32,6 +32,19 @@ export const cdiscount: MerchantAdapter = {
     { category: "gpu", url: `${ORIGIN}/informatique/cartes-graphiques/l-10767.html` },
     { category: "cpu", url: `${ORIGIN}/informatique/processeurs/l-10764.html` },
     { category: "ssd", url: `${ORIGIN}/informatique/ssd/l-10703.html` },
+    {
+      category: "motherboard",
+      url: `${ORIGIN}/informatique/gaming/composants/cartes-meres/l-107140201.html`,
+    },
+    { category: "ram", url: `${ORIGIN}/informatique/memoire-ram/l-10716.html` },
+    {
+      category: "psu",
+      url: `${ORIGIN}/informatique/gaming/composants/alimentations/l-107140206.html`,
+    },
+    {
+      category: "case-fan",
+      url: `${ORIGIN}/informatique/ventilation-refroidissement/ventilateurs-boitiers/l-1078902.html`,
+    },
   ],
   skuFromUrl,
   parseList: (html) => {

@@ -15,6 +15,12 @@ export const rueducommerce: MerchantAdapter = {
     { category: "gpu", url: `${ORIGIN}/r/70156/carte-graphique/` },
     { category: "cpu", url: `${ORIGIN}/r/70155/processeur/` },
     { category: "ssd", url: `${ORIGIN}/rayon/composants-16/ssd-interne-1989` },
+    { category: "motherboard", url: `${ORIGIN}/r/70157/carte-mere/` },
+    { category: "ram", url: `${ORIGIN}/r/70161/ram-pc/` },
+    { category: "psu", url: `${ORIGIN}/r/70162/alimentation-pc/` },
+    { category: "case", url: `${ORIGIN}/r/70160/boitier-pc/` },
+    { category: "cooler", url: `${ORIGIN}/r/70170/refroidissement/` },
+    { category: "aio-cooler", url: `${ORIGIN}/r/70171/watercooling/` },
   ],
   skuFromUrl,
   parseList: (html) =>

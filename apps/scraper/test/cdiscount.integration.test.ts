@@ -11,7 +11,7 @@ import { integrationEnabled, testUrl } from "./integration.ts";
 
 const run = integrationEnabled() ? describe : describe.skip;
 const tag = randomBytes(4).toString("hex");
-const adapter = { ...cdiscount, slug: `t${tag}c` };
+const adapter = { ...cdiscount, lists: cdiscount.lists.slice(0, 3), slug: `t${tag}c` };
 const log = { info: () => undefined, error: () => undefined };
 
 const response = (body: string): SafeResponse => ({

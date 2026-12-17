@@ -8,7 +8,7 @@ import { classifyCandidate, validateCandidate } from "../src/extract/classify.ts
 import { parseDetail } from "../src/extract/detail.ts";
 import { detectCondition, isBundleOrComplete } from "../src/extract/exclusion.ts";
 import { parsePriceCents } from "../src/extract/price.ts";
-import { rawOfferSchema, validGtin } from "../src/extract/types.ts";
+import { type ListCategory, rawOfferSchema, validGtin } from "../src/extract/types.ts";
 import { fixture } from "./helpers.ts";
 
 const MINIMUM: Record<string, Record<string, number>> = {
@@ -28,7 +28,10 @@ describe("extraction sur les pages enregistrées", () => {
   for (const adapter of Object.values(merchantAdapters)) {
     for (const list of adapter.lists) {
       it(`${adapter.slug} / ${list.category}`, () => {
-        const candidates = adapter.parseList(fixture(`${adapter.slug}-${list.category}.html`));
+        const candidates = adapter.parseList(
+          fixture(`${adapter.slug}-${list.category}.html`),
+          list.category,
+        );
         const offers = candidates
           .map((candidate) => validateCandidate(adapter, candidate, list.category))
           .filter((offer) => offer !== null);
@@ -151,8 +154,10 @@ describe("titre piégé", () => {
 });
 
 describe("bundles, PC complets et lots", () => {
-  const titlesOf = (adapter: (typeof merchantAdapters)[string], file: string) =>
-    adapter.parseList(fixture(file)).map((candidate) => String(candidate.title));
+  const titlesOf = (adapter: (typeof merchantAdapters)[string], file: string, category: string) =>
+    adapter
+      .parseList(fixture(file), category as ListCategory)
+      .map((candidate) => String(candidate.title));
 
   it("exclut seulement les bundles des pages enregistrées", () => {
     const flagged: string[] = [];
@@ -160,14 +165,22 @@ describe("bundles, PC complets et lots", () => {
       ["ldlc", "topachat", "alternate", "rueducommerce"].includes(entry.slug),
     )) {
       for (const list of adapter.lists) {
-        for (const title of titlesOf(adapter, `${adapter.slug}-${list.category}.html`)) {
+        for (const title of titlesOf(
+          adapter,
+          `${adapter.slug}-${list.category}.html`,
+          list.category,
+        )) {
           if (isBundleOrComplete(title, list.category)) flagged.push(title);
         }
       }
     }
     expect(flagged.sort()).toEqual([
       "AMD Ryzen 7 7800X3D Bundle The Force",
+      'Fox Spirit 28" LED - PGK280 Bundle The Force',
       "Intel Core i9-14900K Bundle The Force",
+      "Seagate BarraCuda 2 To (ST2000DM008) (x 3)",
+      "Seagate BarraCuda 4 To (ST4000DM004) (x 3)",
+      "Seagate IronWolf 4 To (ST4000VN006) (x 4)",
     ]);
   });
 

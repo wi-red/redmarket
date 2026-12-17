@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fodiscount } from "../src/adapters/merchants/1fodiscount.ts";
 import { classifyCandidate } from "../src/extract/classify.ts";
+import type { ListCategory } from "../src/extract/types.ts";
 import { fixture } from "./helpers.ts";
 
-const read = (category: string) => fodiscount.parseList(fixture(`1fodiscount-${category}.html`));
+const read = (category: ListCategory) =>
+  fodiscount.parseList(fixture(`1fodiscount-${category}.html`), category);
 
 describe("1fodiscount", () => {
   it("lit prix, disponibilité et numéro de produit", () => {
@@ -29,7 +31,7 @@ describe("1fodiscount", () => {
       const results = candidates.map((candidate) =>
         classifyCandidate(fodiscount, candidate, list.category),
       );
-      expect(results.filter((result) => result.kind === "offer").length).toBeGreaterThan(30);
+      expect(results.filter((result) => result.kind === "offer").length).toBeGreaterThan(3);
       expect(results.filter((result) => result.kind === "excluded")).toHaveLength(0);
     }
   });

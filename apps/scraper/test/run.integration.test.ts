@@ -24,8 +24,8 @@ const tag = randomBytes(4).toString("hex");
 const EAN = randomEan();
 const log = { info: () => undefined, error: () => undefined };
 
-const ldlcTest = { ...ldlc, slug: `t${tag}a` };
-const rdcTest = { ...rueducommerce, slug: `t${tag}b` };
+const ldlcTest = { ...ldlc, lists: ldlc.lists.slice(0, 3), slug: `t${tag}a` };
+const rdcTest = { ...rueducommerce, lists: rueducommerce.lists.slice(0, 3), slug: `t${tag}b` };
 
 run("passage complet d'un marchand", () => {
   const scraper = createDbFromUrl(testUrl("DATABASE_URL_SCRAPER") as string, { max: 2 });

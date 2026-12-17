@@ -9,6 +9,7 @@ export type Detail = Identifiers & {
   priceCents?: number;
   availability?: Availability;
   condition?: Condition;
+  specsText?: string;
 };
 
 const text = (value: unknown): string | undefined => {
@@ -71,6 +72,29 @@ export function parseDetailMeta(html: string): Identifiers {
   return found;
 }
 
+const SPEC_ROWS = "tr, .ps-preview-spec__row, .product-sheet_feature-bloc_feature";
+
+export function parseSpecsText(html: string): string | undefined {
+  const $ = cheerio.load(html);
+  const rows: string[] = [];
+  $(SPEC_ROWS).each((_, element) => {
+    if (rows.length >= 120) return;
+    const row = $(element);
+    if (row.find("tr").length > 0) return;
+    const cells = row.is("tr") ? row.children("th, td").toArray() : [];
+    const raw = cells.length > 0 ? cells.map((cell) => $(cell).text()).join(" ") : row.text();
+    const value = raw.replace(/\s+/g, " ").trim();
+    if (value.length >= 3 && value.length <= 200) rows.push(value);
+  });
+  const joined = rows.join(" ; ").slice(0, 8000);
+  return joined || undefined;
+}
+
 export function parseDetail(html: string): Detail {
-  return { ...parseDetailMeta(html), ...parseDetailJsonLd(html) };
+  const specsText = parseSpecsText(html);
+  return {
+    ...parseDetailMeta(html),
+    ...parseDetailJsonLd(html),
+    ...(specsText ? { specsText } : {}),
+  };
 }

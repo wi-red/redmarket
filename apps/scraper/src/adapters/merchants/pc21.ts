@@ -3,7 +3,7 @@ import { type Detail, parseDetail } from "../../extract/detail.ts";
 import { conditionFromSchemaOrg } from "../../extract/exclusion.ts";
 import { availabilityFrom, parsePriceCents } from "../../extract/price.ts";
 import { type Candidate, validGtin } from "../../extract/types.ts";
-import { classifyTitle } from "../../normalize/specs.ts";
+import { titleFitsCategory } from "../../normalize/specs.ts";
 import type { MerchantAdapter } from "../types.ts";
 
 const ORIGIN = "https://www.pc21.fr";
@@ -46,9 +46,10 @@ export const pc21: MerchantAdapter = {
     { category: "gpu", url: `${ORIGIN}/nouveautes/composant-pc/cartes-graphiques-videos/g113/` },
     { category: "cpu", url: `${ORIGIN}/composant-pc/processeurs/g40/` },
     { category: "ssd", url: `${ORIGIN}/nouveautes/composant-pc/disque-ssd-interne/g525/` },
+    { category: "psu", url: `${ORIGIN}/composant-pc/alimentation-interne/g37/` },
   ],
   skuFromUrl,
-  parseList: (html) => {
+  parseList: (html, category) => {
     const $ = cheerio.load(html);
     const candidates: Candidate[] = [];
     $("tr").each((_, element) => {
@@ -59,7 +60,7 @@ export const pc21: MerchantAdapter = {
       if (!href) return;
       const url = new URL(href, ORIGIN).toString();
       const title = `${link.text().replace(/\s+/g, " ").trim()}${variantSuffix(url)}`;
-      if (!classifyTitle(title)) return;
+      if (!titleFitsCategory(title, category)) return;
       const price = PRICE_TTC.exec(row.text().replace(/\s+/g, " "));
       const priceCents = parsePriceCents(price?.[1]);
       if (!priceCents) return;
