@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +38,21 @@ try {
     diagnose();
     throw new Error("up");
   }
+  const seed = docker(
+    [
+      "exec",
+      "-T",
+      "postgres",
+      "sh",
+      "-c",
+      'PGPASSWORD="$POSTGRES_PASSWORD" psql -U postgres -d redmarket -v ON_ERROR_STOP=1 -q',
+    ],
+    {
+      input: readFileSync(path.join(root, "tests/e2e/fixtures/catalog.sql")),
+      stdio: ["pipe", "inherit", "inherit"],
+    },
+  );
+  if (seed.status !== 0) throw new Error("fixtures");
   const run = docker([
     "exec",
     "-T",

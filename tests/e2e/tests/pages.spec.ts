@@ -23,7 +23,7 @@ const directive = (csp: string, name: string) =>
     .find((part) => part.startsWith(`${name} `)) ?? "";
 
 const FORM_PAGES = ["/connexion", "/inscription", "/reinitialisation?token=x"];
-const SUBMIT = "form button[type='submit']";
+const SUBMIT = "main form button[type='submit']";
 
 const decoded = (value: string) => {
   try {
@@ -45,7 +45,7 @@ const fillForm = async (page: Page) => {
     email: `u${token}@example.test`,
     text: `nom${token}`,
   };
-  const inputs = page.locator("form input");
+  const inputs = page.locator("main form input");
   const count = await inputs.count();
   for (let index = 0; index < count; index += 1) {
     const input = inputs.nth(index);
@@ -84,7 +84,7 @@ test.describe("JavaScript désactivé", () => {
   for (const path of [...FORM_PAGES, "/mot-de-passe-oublie"]) {
     test(`${path} : method post, bouton désactivé, noscript`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.locator("form")).toHaveAttribute("method", "post");
+      await expect(page.locator("main form")).toHaveAttribute("method", "post");
       await expect(page.locator(SUBMIT)).toBeDisabled();
       await expect(page.locator("noscript")).toHaveCount(1);
     });
@@ -97,7 +97,7 @@ test.describe("JavaScript désactivé", () => {
       const before = page.url();
       const secrets = await fillForm(page);
       await page.locator(SUBMIT).click({ force: true });
-      await page.locator("form input").first().press("Enter");
+      await page.locator("main form input").first().press("Enter");
       await page.waitForTimeout(1000);
       expect(page.url()).toBe(before);
       expect(documents).toHaveLength(1);
@@ -118,7 +118,7 @@ test.describe("JavaScript désactivé", () => {
       const posted = page.waitForRequest(
         (request) => request.isNavigationRequest() && request.method() === "POST",
       );
-      await page.locator("form input").first().press("Enter");
+      await page.locator("main form input").first().press("Enter");
       const request = await posted;
       expect(leaks([request.url()], secrets)).toEqual([]);
       await page.waitForLoadState("load");
@@ -134,13 +134,13 @@ test.describe("envoi avant hydratation, JavaScript actif", () => {
       try {
         const { urls, documents } = trackRequests(page);
         await page.goto(path, { waitUntil: "commit" });
-        await page.locator("form").waitFor();
-        await expect(page.locator("form")).toHaveAttribute("method", "post");
+        await page.locator("main form").waitFor();
+        await expect(page.locator("main form")).toHaveAttribute("method", "post");
         await expect(page.locator(SUBMIT)).toBeDisabled();
         const before = page.url();
         const secrets = await fillForm(page);
         await page.locator(SUBMIT).click({ force: true });
-        await page.locator("form input").first().press("Enter");
+        await page.locator("main form input").first().press("Enter");
         await page.waitForTimeout(1000);
         expect(page.url()).toBe(before);
         expect(documents).toHaveLength(1);
@@ -162,13 +162,13 @@ test.describe("envoi avant hydratation, JavaScript actif", () => {
       try {
         const { urls } = trackRequests(page);
         await page.goto(path, { waitUntil: "commit" });
-        await page.locator("form").waitFor();
+        await page.locator("main form").waitFor();
         const secrets = await fillForm(page);
         const posted = page.waitForRequest(
           (request) => request.isNavigationRequest() && request.method() === "POST",
         );
         await page.evaluate(() => {
-          const form = document.querySelector("form") as HTMLFormElement;
+          const form = document.querySelector("main form") as HTMLFormElement;
           form.querySelector("button[type='submit']")?.removeAttribute("disabled");
           HTMLFormElement.prototype.submit.call(form);
         });
