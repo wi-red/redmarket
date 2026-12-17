@@ -1,0 +1,1 @@
+ALTER TABLE "offer" ADD COLUMN "marketplace" boolean DEFAULT false NOT NULL;

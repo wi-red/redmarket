@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigserial,
   boolean,
   char,
@@ -86,6 +87,8 @@ export const merchant = pgTable("merchant", {
   status: sourceStatus().notNull().default("ok"),
   lastSuccessAt: timestamptz(),
   lastError: varchar({ length: 500 }),
+  duplicateOfId: smallint().references((): AnyPgColumn => merchant.id, { onDelete: "set null" }),
+  duplicateReleasedAt: timestamptz(),
 });
 
 export const offer = pgTable(
@@ -104,6 +107,7 @@ export const offer = pgTable(
     currency: char({ length: 3 }).notNull(),
     availability: availability().notNull().default("unknown"),
     condition: itemCondition().notNull().default("new"),
+    marketplace: boolean().notNull().default(false),
     lastSeenAt: timestamptz().notNull().defaultNow(),
     detailCheckedAt: timestamptz(),
     matchStatus: matchStatus().notNull().default("pending_review"),
