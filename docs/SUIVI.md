@@ -7,7 +7,7 @@ Dernière mise à jour : 2026-12-17.
 - Règle : STOP met tout en pause immédiatement jusqu'à la relance de l'utilisateur.
 - Méthode (2026-12-17) : un seul agent code à la fois ; pas de nouvelle règle ni de nouvel outil de CI sans accord de l'utilisateur ; tests sur ce qui compte ; on ne documente que les décisions qui changent quelque chose pour l'utilisateur.
 - Socle (Phase 1) clos : comptes email + mot de passe complets et testés, CI verte. Détail dans docs/SUIVI-archive.md.
-- En cours : étape 1 (prix, deals, recherche, page produit). Revue robots.txt + CGU des marchands, puis proposition à l'utilisateur.
+- En cours : étape 1, tâche E1.3 (scraping).
 - Les agents commitent en local, l'utilisateur pousse et gère les PR Dependabot. Espace disque : prévenir sous 5 Go libres sur `/home`.
 
 ## Objectifs
@@ -73,7 +73,12 @@ Chaque étape doit pouvoir être testée dans le navigateur.
 | 5 | Contrôle sécurité (auth, injections, secrets), déploiement sur VPS, hébergeur dans `/mentions-legales` | À faire |
 
 ## Étape 1 : tâches
+Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit être testable dans le navigateur.
+
 | # | Tâche | Qui | État |
 |---|---|---|---|
-| E1.1 | Revue robots.txt + CGU des candidats (docs/sources.md), proposition de 2 marchands et du contenu des pages | chef de projet | En cours |
-| E1.2 | Masquer OAuth : aucune interface Google/Discord, providers désactivés | front | À faire |
+| E1.1 | Revue des sources, choix validé (13 marchands + Dealabs) | chef de projet | Fait |
+| E1.3 | `packages/net`, `apps/scraper` (files, planification, détection de blocage), lecteur JSON-LD, adapters lot 1 (LDLC, TopAchat, Alternate, Rue du Commerce) et Dealabs RSS, rapprochement EAN/MPN, caractéristiques GPU/CPU/SSD, historique et statistiques de prix | scraping | En cours |
+| E1.4 | Routes API : recherche avec filtres, fiche produit (meilleur prix par marchand, historique 30 j, indicateur « bon prix »), derniers deals | back | À faire |
+| E1.5 | Accueil (recherche + derniers deals), page produit, retrait de Google/Discord dans `/confidentialite` | front | À faire |
+| E1.6 | Lot 2 : Cdiscount, Grosbill, Cybertek, Infomax, 1fo Discount, PC21, E.Leclerc, Electro Dépôt, Auchan, détection automatique des doublons | scraping | À faire |
