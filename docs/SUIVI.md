@@ -7,7 +7,7 @@ Dernière mise à jour : 2026-12-17.
 - Règle : STOP met tout en pause immédiatement jusqu'à la relance de l'utilisateur.
 - Méthode (2026-12-17) : un seul agent code à la fois ; pas de nouvelle règle ni de nouvel outil de CI sans accord de l'utilisateur ; tests sur ce qui compte ; on ne documente que les décisions qui changent quelque chose pour l'utilisateur.
 - Socle (Phase 1) clos : comptes email + mot de passe complets et testés, CI verte. Détail dans docs/SUIVI-archive.md.
-- En cours : lot 2 (E1.6), un marchand à la fois (E1.7 à E1.9 faits le 2026-12-17).
+- Étape 1 livrée (2026-12-17) : 8 marchands + Dealabs. En attente du choix de l'utilisateur pour la suite (pagination des listes E1.10 proposée en premier).
 - Les agents commitent en local, l'utilisateur pousse et gère les PR Dependabot. Espace disque : prévenir sous 5 Go libres sur `/home`.
 
 ## Objectifs
@@ -82,10 +82,11 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | E1.3 | `packages/net`, `apps/scraper` (files, planification, détection de blocage), lecteur JSON-LD, adapters lot 1 (LDLC, TopAchat, Alternate, Rue du Commerce) et Dealabs RSS, rapprochement EAN/MPN, caractéristiques GPU/CPU/SSD, historique et statistiques de prix | scraping | Fait (6 produits communs au premier passage ; rapprochement limité par le budget de fiches) |
 | E1.4 | Routes API : recherche avec filtres, fiche produit (meilleur prix par marchand, historique 30 j, indicateur « bon prix »), derniers deals | back | Fait |
 | E1.5 | Accueil (recherche + derniers deals), page produit, retrait de Google/Discord dans `/confidentialite` | front | Fait |
-| E1.6 | Lot 2 : Cdiscount, Grosbill, Cybertek, Infomax, 1fo Discount, PC21, E.Leclerc, Electro Dépôt, Auchan, détection automatique des doublons | scraping | En cours |
+| E1.6 | Lot 2 : Cdiscount, Grosbill, Cybertek, Infomax, 1fo Discount, PC21, E.Leclerc, Electro Dépôt, Auchan, détection automatique des doublons | scraping | Fait (4 retenus : Cdiscount, Infomax, 1fo Discount, PC21 ; 5 exclus, voir sources.md) |
 | E1.7 | Contrôle des 6 produits comparés, en commençant par l'ASUS RX 9060 XT (881 à 1 050 €, anormal) : bundle, PC complet ou erreur de rapprochement ? Exclure bundles et PC complets du rapprochement avec un composant seul | scraping | Fait |
 | E1.8 | Rythme du scraper : une requête toutes les 15 à 20 s par site, fiches ouvertes en continu (fin du plafond de 6 fiches par passage) | scraping | Fait |
 | E1.9 | Reconditionnés : détection, badge « Reconditionné » (API + front), exclus du meilleur prix du neuf | scraping, back, front | Fait |
+| E1.10 | Pagination des listes marchands (seule la page 1 est lue : 12 à 63 produits par liste) | scraping | À faire |
 
 ## Demandes de l'utilisateur pour la suite (2026-12-17, à planifier après le lot 2 sauf avis contraire)
 - **Catégories** : tous les composants usuels d'un PC : boîtiers, alimentations, SSD NVMe et SSD SATA séparés, disques durs, cartes mères, RAM, refroidissement (ventirads, watercooling AIO, ventilateurs), pâte thermique, écrans, etc. Sous-catégories et filtres usuels : formats (ATX, Micro-ATX, Mini-ITX, E-ATX), sockets (AM4, AM5, LGA1700, LGA1851), chipsets, type et fréquence de RAM (DDR4, DDR5), puissance et certification d'alimentation (80+ Bronze à Titanium, modulaire), capacité, interface PCIe Gen, etc. Le maximum de possibilités, sans rendre l'interface illisible.
