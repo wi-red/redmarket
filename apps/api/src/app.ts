@@ -5,6 +5,8 @@ import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod
 import type { Redis } from "ioredis";
 import type { Auth } from "./auth/auth.ts";
 import { registerAuthRoutes } from "./auth/route.ts";
+import { createCatalogRepository } from "./modules/catalog/repository.ts";
+import { registerCatalogRoutes } from "./modules/catalog/routes.ts";
 import { registerE2eRoutes } from "./modules/e2e/routes.ts";
 import { registerEmailRoutes } from "./modules/email/routes.ts";
 import { createMeRepository } from "./modules/me/repository.ts";
@@ -88,6 +90,8 @@ export async function buildApp(deps: AppDeps) {
   });
   await registerEmailRoutes(app, { auth: deps.auth, db: deps.db });
   await registerMeRoutes(app, createMeService(createMeRepository(deps.db)));
+
+  await registerCatalogRoutes(app, createCatalogRepository(deps.db));
 
   if (env.E2E_DIAGNOSTICS) {
     await registerE2eRoutes(app, { trustProxy: env.TRUST_PROXY });
