@@ -42,6 +42,17 @@ function parseList(html: string): Candidate[] {
   return out;
 }
 
+function nextPage(html: string, currentUrl: string): string | null {
+  const current = Number(/_puis_page_est_(\d+)\.html/.exec(currentUrl)?.[1] ?? 1);
+  const wanted = `_puis_page_est_${current + 1}.html`;
+  const $ = cheerio.load(html);
+  const href = $("a[href]")
+    .map((_, element) => $(element).attr("href") ?? "")
+    .get()
+    .find((value) => value.endsWith(wanted));
+  return href ? new URL(href, ORIGIN).toString() : null;
+}
+
 export const topachat: MerchantAdapter = {
   slug: "topachat",
   origin: ORIGIN,
@@ -54,4 +65,5 @@ export const topachat: MerchantAdapter = {
   skuFromUrl,
   parseList,
   parseDetail,
+  nextPage,
 };

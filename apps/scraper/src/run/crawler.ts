@@ -4,6 +4,7 @@ import type { MerchantAdapter } from "../adapters/types.ts";
 import { detectEmptyPageChallenge } from "../block.ts";
 import { classifyCandidate } from "../extract/classify.ts";
 import { detectCondition } from "../extract/exclusion.ts";
+import { findNextPage, MAX_PAGES_PER_LIST } from "../extract/pagination.ts";
 import type { CategorySlug, Offer } from "../extract/types.ts";
 import { createPoliteFetcher } from "../fetcher.ts";
 import { crossKey } from "../normalize/cross.ts";
@@ -28,11 +29,14 @@ import type { Logger } from "./log.ts";
 export const LIST_INTERVAL_MS = 6 * 3_600_000;
 export const REFRESH_AFTER_MS = 6 * 3_600_000;
 export const IDLE_WAIT_MS = 5 * 60_000;
+export const DETAILS_PER_LIST_PAGE = 2;
 
 export type StepResult =
   | {
       kind: "list";
       category: CategorySlug;
+      page: number;
+      finished: boolean;
       offers: number;
       created: number;
       excluded: number;
@@ -52,6 +56,16 @@ export type CrawlerOptions = {
   listIntervalMs?: number;
   refreshAfterMs?: number;
   now?: () => number;
+};
+
+type ListEntry = MerchantAdapter["lists"][number];
+
+type Traversal = {
+  list: ListEntry;
+  url: string;
+  page: number;
+  visited: Set<string>;
+  seenSkus: Set<string>;
 };
 
 const isoOffer = (row: OfferRow, patch: Partial<Offer>): Offer => ({
@@ -79,6 +93,8 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
   const lastListAt = new Map<string, number>();
   let consecutiveErrors = 0;
   let startedSuccessAt: number | null = null;
+  let traversal: Traversal | null = null;
+  let detailsSincePage = 0;
   let cross: { at: number; counts: Map<string, number> } | null = null;
   let categories: Map<string, number> | null = null;
 
@@ -96,6 +112,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
   }
 
   async function block(merchantId: number, reason: string): Promise<StepResult> {
+    traversal = null;
     await setMerchantStatus(db, merchantId, {
       status: "disabled",
       lastError: `bloqué : ${reason}`,
@@ -104,31 +121,60 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     return { kind: "blocked", reason };
   }
 
-  async function doList(
-    merchantId: number,
-    list: MerchantAdapter["lists"][number],
-  ): Promise<StepResult> {
-    const result = await fetcher.get(list.url);
-    if (result.kind === "blocked") return block(merchantId, result.reason);
+  async function finishTraversal(merchantId: number, state: Traversal) {
+    lastListAt.set(state.list.url, now());
+    traversal = null;
+    consecutiveErrors = 0;
+    await setMerchantStatus(db, merchantId, { status: "ok", success: true });
+  }
+
+  async function doListPage(merchantId: number, state: Traversal): Promise<StepResult> {
+    const { list } = state;
+    const first = state.page === 1;
+    state.visited.add(state.url);
+    const result = await fetcher.get(state.url);
+    if (result.kind === "blocked") {
+      traversal = null;
+      return block(merchantId, result.reason);
+    }
     if (result.kind === "robots") {
+      traversal = null;
       lastListAt.set(list.url, now());
       log.info({ merchant: adapter.slug, path: result.path }, "interdit par robots.txt");
       return { kind: "skipped", reason: "robots.txt" };
     }
     if (result.kind === "error") {
-      lastListAt.set(list.url, now() - listInterval + 15 * 60_000);
-      await setMerchantStatus(db, merchantId, { status: "error", lastError: result.message });
+      traversal = null;
+      lastListAt.set(list.url, first ? now() - listInterval + 15 * 60_000 : now());
+      if (first)
+        await setMerchantStatus(db, merchantId, { status: "error", lastError: result.message });
+      else
+        log.info(
+          { merchant: adapter.slug, page: state.page, reason: result.message },
+          "pagination arrêtée",
+        );
       return { kind: "error", reason: result.message };
     }
     const candidates = adapter.parseList(result.text);
     if (candidates.length === 0) {
+      if (!first) {
+        await finishTraversal(merchantId, state);
+        return emptyPage(list.category, state.page);
+      }
       const verdict = detectEmptyPageChallenge(result.text);
-      if (verdict.blocked) return block(merchantId, verdict.reason);
+      if (verdict.blocked) {
+        traversal = null;
+        return block(merchantId, verdict.reason);
+      }
+      traversal = null;
       lastListAt.set(list.url, now() - listInterval + 15 * 60_000);
       const reason = `aucune offre extraite (${list.category})`;
       await setMerchantStatus(db, merchantId, { status: "error", lastError: reason });
       return { kind: "error", reason };
     }
+    const newSkus = candidates.filter((candidate) => !state.seenSkus.has(String(candidate.sku)));
+    for (const candidate of candidates) state.seenSkus.add(String(candidate.sku));
+    const repeated = !first && newSkus.length === 0;
     const offers = new Map<string, Offer>();
     let excluded = 0;
     let invalid = 0;
@@ -139,7 +185,7 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
       else invalid += 1;
     }
     categories ??= await categoryIds(db);
-    const stored = await upsertOffers(db, merchantId, [...offers.values()]);
+    const stored = repeated ? [] : await upsertOffers(db, merchantId, [...offers.values()]);
     const affected: string[] = [];
     let created = 0;
     for (const entry of stored) {
@@ -170,27 +216,64 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
       if (ensured.created) created += 1;
     }
     await recomputeStats(db, affected);
-    lastListAt.set(list.url, now());
-    consecutiveErrors = 0;
-    await setMerchantStatus(db, merchantId, { status: "ok", success: true });
+    const nextUrl = repeated ? null : nextListUrl(result.text, state);
     log.info(
       {
         merchant: adapter.slug,
         category: list.category,
+        page: state.page,
         offers: offers.size,
         created,
         excluded,
         invalid,
+        next: nextUrl !== null,
       },
       "liste lue",
     );
-    return {
-      kind: "list",
+    const summary = {
+      kind: "list" as const,
       category: list.category,
+      page: state.page,
       offers: offers.size,
       created,
       excluded,
       invalid,
+    };
+    if (nextUrl) {
+      state.url = nextUrl;
+      state.page += 1;
+      detailsSincePage = 0;
+      return { ...summary, finished: false };
+    }
+    await finishTraversal(merchantId, state);
+    return { ...summary, finished: true };
+  }
+
+  function nextListUrl(html: string, state: Traversal): string | null {
+    if (adapter.paginated === false || state.page >= MAX_PAGES_PER_LIST) return null;
+    const next = adapter.nextPage
+      ? adapter.nextPage(html, state.url)
+      : findNextPage(html, state.url);
+    if (!next || state.visited.has(next)) return null;
+    try {
+      const parsed = new URL(next);
+      if (parsed.protocol !== "https:" || !adapter.hosts.includes(parsed.hostname)) return null;
+    } catch {
+      return null;
+    }
+    return next;
+  }
+
+  function emptyPage(category: CategorySlug, page: number): StepResult {
+    return {
+      kind: "list",
+      category,
+      page,
+      finished: true,
+      offers: 0,
+      created: 0,
+      excluded: 0,
+      invalid: 0,
     };
   }
 
@@ -301,9 +384,29 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
       };
     }
     startedSuccessAt ??= row.lastSuccessAt?.getTime() ?? 0;
+    if (traversal) {
+      if (detailsSincePage < DETAILS_PER_LIST_PAGE) {
+        const target = await pickDetail(row.id);
+        if (target) {
+          detailsSincePage += 1;
+          return doDetail(row.id, target);
+        }
+      }
+      return doListPage(row.id, traversal);
+    }
     for (const list of adapter.lists) {
       const last = lastListAt.get(list.url) ?? startedSuccessAt;
-      if (now() - last >= listInterval) return doList(row.id, list);
+      if (now() - last >= listInterval) {
+        traversal = {
+          list,
+          url: list.url,
+          page: 1,
+          visited: new Set(),
+          seenSkus: new Set(),
+        };
+        detailsSincePage = 0;
+        return doListPage(row.id, traversal);
+      }
     }
     const target = await pickDetail(row.id);
     if (!target) return { kind: "idle" };

@@ -9,6 +9,7 @@ const skuFromUrl = (url: string) => /\/fiche\/(PB\d{6,12})\.html/.exec(url)?.[1]
 export const ldlc: MerchantAdapter = {
   slug: "ldlc",
   origin: ORIGIN,
+  paginated: false,
   hosts: ["www.ldlc.com"],
   lists: [
     {

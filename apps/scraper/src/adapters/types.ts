@@ -11,5 +11,7 @@ export type MerchantAdapter = {
   skuFromUrl: (url: string) => string | undefined;
   parseList: (html: string) => Candidate[];
   requiresDetail?: boolean;
+  paginated?: boolean;
+  nextPage?: (html: string, currentUrl: string) => string | null;
   parseDetail: (html: string) => Detail;
 };

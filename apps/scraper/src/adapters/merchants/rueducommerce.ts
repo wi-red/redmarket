@@ -9,6 +9,7 @@ const skuFromUrl = (url: string) => /\/p\/(r\d{8,14})\.html/.exec(url)?.[1];
 export const rueducommerce: MerchantAdapter = {
   slug: "rueducommerce",
   origin: ORIGIN,
+  paginated: false,
   hosts: ["www.rueducommerce.fr"],
   lists: [
     { category: "gpu", url: `${ORIGIN}/r/70156/carte-graphique/` },

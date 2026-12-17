@@ -45,7 +45,9 @@ const fetcher = createPoliteFetcher({
 });
 
 for (const pair of pairs) {
-  const [file, url] = pair.split("=");
+  const split = pair.indexOf("=");
+  const file = pair.slice(0, split);
+  const url = pair.slice(split + 1);
   if (!file || !url) continue;
   const result = await fetcher.get(url);
   if (result.kind !== "ok") {

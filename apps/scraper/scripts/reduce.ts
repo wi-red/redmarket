@@ -6,11 +6,19 @@ if (!input || !output) {
   console.error("usage : reduce <entrée> <sortie> [sélecteur de tuile] [--keep=<regex>]...");
   process.exit(2);
 }
+const raw = [tileSelector ?? "", ...extra].includes("--raw");
+const maxArg = [tileSelector ?? "", ...extra].find((arg) => arg.startsWith("--max="));
+const max = maxArg ? Number(maxArg.slice(6)) : Number.POSITIVE_INFINITY;
 const keep = [tileSelector ?? "", ...extra]
   .filter((arg) => arg.startsWith("--keep="))
   .map((arg) => new RegExp(arg.slice(7), "g"));
 const KEEP_ATTRS = new Set([
   "class",
+  "rel",
+  "aria-label",
+  "title",
+  "data-page",
+  "data-is-marketplace",
   "href",
   "data-e2e",
   "data-product-id",
@@ -40,24 +48,34 @@ $('script[type="application/ld+json"]').each((_, element) => {
   } catch {}
 });
 
-if (tileSelector && !tileSelector.startsWith("--")) {
-  $(tileSelector).each((_, element) => {
+const CLEAN =
+  "svg, img, picture, script, style, noscript, source, button, .tvproduct-hover-btn, .grid-2, .productTileFeatureContainer, .productTileFacetContainer, .action-cta";
+
+function collect(selector: string, clean: boolean, limit: number) {
+  let count = 0;
+  $(selector).each((_, element) => {
+    if (count >= limit) return;
+    count += 1;
     const tile = $(element).clone();
-    tile
-      .find(
-        "svg, img, picture, script, style, noscript, source, button, .tvproduct-hover-btn, .grid-2, .productTileFeatureContainer, .productTileFacetContainer, .action-cta",
-      )
-      .remove();
-    tile.find("*").each((__, node) => {
-      for (const name of Object.keys(node.attribs ?? {})) {
-        if (!KEEP_ATTRS.has(name)) delete node.attribs[name];
-      }
-      const href = node.attribs?.href;
-      if (href) node.attribs.href = href.split("?")[0] as string;
-    });
+    tile.find(CLEAN).remove();
+    if (clean) {
+      tile.find("*").each((__, node) => {
+        for (const name of Object.keys(node.attribs ?? {})) {
+          if (!raw && !KEEP_ATTRS.has(name)) delete node.attribs[name];
+        }
+        const href = node.attribs?.href;
+        if (href && !raw) node.attribs.href = href.split("?")[0] as string;
+      });
+    }
     const html = $.html(tile).replace(/\s+/g, " ");
     parts.push(tile.is("tr") ? `<table><tbody>${html}</tbody></table>` : html);
   });
+}
+
+if (tileSelector && !tileSelector.startsWith("--")) {
+  const [tiles, extras] = tileSelector.split("|||");
+  if (tiles?.trim()) collect(tiles.trim(), true, max);
+  if (extras?.trim()) collect(extras.trim(), false, Number.POSITIVE_INFINITY);
 }
 
 if (keep.length > 0) {
