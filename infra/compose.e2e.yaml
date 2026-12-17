@@ -170,6 +170,10 @@ volumes:
   e2e_ca_public:
 
 networks:
+  app:
+    internal: true
+  egress:
+    internal: true
   e2e-clients:
     internal: true
     enable_ipv6: true

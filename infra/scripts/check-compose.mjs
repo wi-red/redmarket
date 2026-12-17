@@ -155,6 +155,10 @@ if (prod) {
     `prod : seul caddy publie des ports (trouvé : ${ports.join(", ") || "aucun"})`,
   );
   check(prod.networks.data?.internal === true, "prod : le réseau data doit être internal");
+  check(
+    prod.networks.egress?.internal !== true,
+    "prod : le réseau egress ne doit pas être internal",
+  );
   check(!prod.services.mailpit, "prod : aucun mailpit");
   const edgeOnly = Object.entries(prod.services)
     .filter(([, service]) => networkNames(service).includes("edge"))
@@ -251,6 +255,14 @@ if (e2e) {
     "e2e : e2e-clients doit être en double pile",
   );
   check(e2e.networks["e2e-clients"]?.internal === true, "e2e : e2e-clients doit être internal");
+  for (const name of ["api", "api-jobs"]) {
+    for (const network of networkNames(e2e.services[name])) {
+      check(
+        e2e.networks[network]?.internal === true,
+        `e2e : ${name} ne doit avoir aucune sortie externe (réseau ${network} non internal)`,
+      );
+    }
+  }
   const clientCaddy = e2e.services.caddy.networks["e2e-clients"];
 
   const exportService = e2e.services["ca-export"];
