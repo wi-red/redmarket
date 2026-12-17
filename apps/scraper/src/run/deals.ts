@@ -2,13 +2,14 @@ import type { Database } from "@redmarket/db";
 import type { SafeClient } from "@redmarket/net";
 import { dealabsSource, isHardwareDeal, parseDealabsFeed } from "../adapters/deals/dealabs.ts";
 import { createPoliteFetcher } from "../fetcher.ts";
+import { createMemoryPacer } from "../pacer.ts";
 import {
   loadDealSource,
   loadMerchantIdsByName,
   setDealSourceStatus,
   upsertDeals,
 } from "../store/catalog.ts";
-import type { Logger } from "./merchant.ts";
+import type { Logger } from "./log.ts";
 
 export type DealsSummary = {
   source: string;
@@ -39,8 +40,7 @@ export async function runDeals(options: {
   const fetcher = createPoliteFetcher({
     client: options.client,
     origin: dealabsSource.origin,
-    spacingMs: 5_000,
-    budget: 2,
+    pacer: createMemoryPacer(),
   });
   const result = await fetcher.get(dealabsSource.feedUrl);
   if (result.kind === "blocked") {

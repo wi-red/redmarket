@@ -1,4 +1,5 @@
 import type * as cheerio from "cheerio";
+import { conditionFromSchemaOrg } from "./exclusion.ts";
 import { availabilityFrom, parsePriceCents } from "./price.ts";
 import type { Candidate } from "./types.ts";
 
@@ -78,6 +79,10 @@ export function productToCandidate(
     ),
     currency: firstString(offer?.priceCurrency) ?? "EUR",
     availability: availabilityFrom(firstString(offer?.availability)),
+    condition:
+      conditionFromSchemaOrg(
+        firstString(offer?.itemCondition) ?? firstString(product.itemCondition),
+      ) ?? undefined,
     brand: firstString(product.brand),
     ean: gtin?.replace(/\D/g, ""),
     mpn: firstString(product.mpn),

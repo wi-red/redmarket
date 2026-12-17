@@ -3,13 +3,12 @@ import {
   type Database,
   deal,
   dealSource,
-  matchReview,
   merchant,
   offer,
   product,
   productIdentifier,
 } from "@redmarket/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { CategorySlug, Offer } from "../extract/types.ts";
 import {
   brandFromTitle,
@@ -130,10 +129,11 @@ export type EnsureInput = {
   ean?: string;
   mpn?: string;
   specs: Specs;
+  condition?: "new" | "refurbished" | "used";
 };
 
 export type EnsureResult = {
-  productId: string;
+  productId: string | null;
   method: MatchMethod;
   created: boolean;
   merged: boolean;
@@ -146,7 +146,16 @@ async function addIdentifiers(db: Executor, productId: string, ean?: string, mpn
   if (rows.length > 0) await db.insert(productIdentifier).values(rows).onConflictDoNothing();
 }
 
+async function dropIfEmpty(db: Executor, productId: string) {
+  const [left] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(offer)
+    .where(eq(offer.productId, productId));
+  if (left?.n === 0) await db.delete(product).where(eq(product.id, productId));
+}
+
 export async function ensureProduct(db: Database, input: EnsureInput): Promise<EnsureResult> {
+  const secondHand = (input.condition ?? "new") !== "new";
   const brand = normalizeBrand(input.brand ?? brandFromTitle(input.title)).slice(0, 100);
   const mpn = input.mpn && brand !== "Inconnu" ? input.mpn : undefined;
   const result = await db.transaction(async (tx): Promise<EnsureResult> => {
@@ -156,13 +165,26 @@ export async function ensureProduct(db: Database, input: EnsureInput): Promise<E
       target = await findByEan(tx, input.ean);
       if (target) method = "ean";
     }
-    if (!target && mpn) {
+    if (!target && mpn && !secondHand) {
       target = await findByMpn(tx, mpn, brand);
       if (target) method = "mpn";
     }
     let productId: string;
     let created = false;
     let merged = false;
+    if (secondHand && !target) {
+      await tx
+        .update(offer)
+        .set({
+          productId: null,
+          matchStatus: "pending_review",
+          matchMethod: null,
+          matchConfidence: null,
+        })
+        .where(eq(offer.id, input.offerId));
+      if (input.currentProductId) await dropIfEmpty(tx, input.currentProductId);
+      return { productId: null, method: "sku", created: false, merged: false };
+    }
     if (target) {
       productId = target;
       merged = input.currentProductId !== null && input.currentProductId !== target;
@@ -195,40 +217,14 @@ export async function ensureProduct(db: Database, input: EnsureInput): Promise<E
       .update(offer)
       .set({ productId, matchStatus: "matched", matchMethod: method, matchConfidence: 1 })
       .where(eq(offer.id, input.offerId));
-    if (merged && input.currentProductId) {
-      const [left] = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(offer)
-        .where(eq(offer.productId, input.currentProductId));
-      if (left?.n === 0) await tx.delete(product).where(eq(product.id, input.currentProductId));
-    }
+    if (merged && input.currentProductId) await dropIfEmpty(tx, input.currentProductId);
     return { productId, method, created, merged };
   });
+  if (!result.productId) return result;
   if (input.currentProductId === null || result.merged || result.method !== "sku") {
     await bumpStat(db, result.method);
   }
   return result;
-}
-
-export async function productsWithoutIdentifiers(db: Database, productIds: string[]) {
-  if (productIds.length === 0) return new Set<string>();
-  const rows = await db
-    .select({ id: product.id })
-    .from(product)
-    .where(
-      and(
-        inArray(product.id, productIds),
-        sql`not exists (select 1 from ${productIdentifier} where ${productIdentifier.productId} = ${product.id})`,
-      ),
-    );
-  return new Set(rows.map((row) => row.id));
-}
-
-export async function noteUnmatched(db: Database, offerId: string, reason: string) {
-  await db
-    .insert(matchReview)
-    .values({ offerId, reason: reason.slice(0, 500), candidates: [] })
-    .onConflictDoNothing();
 }
 
 export type StoredOffer = {
@@ -292,6 +288,7 @@ export async function upsertOffers(
             priceCents: entry.priceCents,
             currency: entry.currency,
             availability: entry.availability,
+            condition: entry.condition,
             lastSeenAt: now,
           })
           .returning({ id: offer.id });
@@ -317,6 +314,7 @@ export async function upsertOffers(
           priceCents: entry.priceCents,
           currency: entry.currency,
           availability: entry.availability,
+          condition: entry.condition,
           lastSeenAt: now,
         })
         .where(eq(offer.id, current.id));
@@ -341,15 +339,6 @@ export async function upsertOffers(
   });
 }
 
-export async function reviewedOfferIds(db: Database, offerIds: string[]) {
-  if (offerIds.length === 0) return new Set<string>();
-  const rows = await db
-    .select({ offerId: matchReview.offerId })
-    .from(matchReview)
-    .where(inArray(matchReview.offerId, offerIds));
-  return new Set(rows.map((row) => row.offerId));
-}
-
 export async function titlesOfOtherMerchants(db: Database, merchantId: number) {
   const rows = await db
     .select({ title: offer.title })
@@ -372,14 +361,14 @@ export async function recomputeStats(db: Database, productIds: string[]) {
     from product p
     left join lateral (
       select o.id, o.price_cents from offer o
-      where o.product_id = p.id and o.availability = 'in_stock'
+      where o.product_id = p.id and o.availability = 'in_stock' and o.condition = 'new'
         and o.last_seen_at > now() - interval '3 days'
       order by o.price_cents asc limit 1
     ) best on true
     left join lateral (
       select round(avg(ph.price_cents))::int as avg_price, min(ph.price_cents) as min_price
       from price_history ph join offer o2 on o2.id = ph.offer_id
-      where o2.product_id = p.id and ph.availability = 'in_stock'
+      where o2.product_id = p.id and o2.condition = 'new' and ph.availability = 'in_stock'
         and ph.recorded_at > now() - interval '30 days'
     ) h on true
     where p.id in (${ids})
@@ -415,4 +404,64 @@ export async function upsertDeals(db: Database, sourceId: number, deals: DealRow
     if (rows[0]?.created) inserted += 1;
   }
   return inserted;
+}
+
+export type OfferRow = typeof offer.$inferSelect;
+
+export async function neverOpenedOffers(db: Database, merchantId: number, limit: number) {
+  return db
+    .select()
+    .from(offer)
+    .where(and(eq(offer.merchantId, merchantId), isNull(offer.detailCheckedAt)))
+    .orderBy(asc(offer.createdAt))
+    .limit(limit);
+}
+
+export async function oldestStaleOffer(db: Database, merchantId: number, before: Date) {
+  const [row] = await db
+    .select()
+    .from(offer)
+    .where(
+      and(
+        eq(offer.merchantId, merchantId),
+        lt(offer.lastSeenAt, before),
+        or(isNull(offer.detailCheckedAt), lt(offer.detailCheckedAt, before)),
+      ),
+    )
+    .orderBy(asc(offer.lastSeenAt))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function markDetailChecked(db: Database, offerId: string) {
+  await db.update(offer).set({ detailCheckedAt: new Date() }).where(eq(offer.id, offerId));
+}
+
+export async function deleteOffersWithProducts(db: Database, offerIds: string[]) {
+  if (offerIds.length === 0) return [];
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ productId: offer.productId })
+      .from(offer)
+      .where(inArray(offer.id, offerIds));
+    await tx.delete(offer).where(inArray(offer.id, offerIds));
+    const productIds = [...new Set(rows.flatMap((row) => (row.productId ? [row.productId] : [])))];
+    for (const id of productIds) await dropIfEmpty(tx, id);
+    return productIds;
+  });
+}
+
+export async function unlinkOffer(db: Database, offerId: string, productId: string) {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(offer)
+      .set({
+        productId: null,
+        matchStatus: "pending_review",
+        matchMethod: null,
+        matchConfidence: null,
+      })
+      .where(eq(offer.id, offerId));
+    await dropIfEmpty(tx, productId);
+  });
 }

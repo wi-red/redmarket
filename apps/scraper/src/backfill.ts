@@ -1,8 +1,15 @@
 import { createDb, merchant, offer, product } from "@redmarket/db";
 import { loadEnv, scraperEnvSchema } from "@redmarket/shared";
 import { eq, isNull, sql } from "drizzle-orm";
+import { detectCondition, isBundleOrComplete } from "./extract/exclusion.ts";
 import { classifyTitle, displayModel, extractSpecs, normalizeBrand } from "./normalize/specs.ts";
-import { categoryIds, ensureProduct, recomputeStats } from "./store/catalog.ts";
+import {
+  categoryIds,
+  deleteOffersWithProducts,
+  ensureProduct,
+  recomputeStats,
+  unlinkOffer,
+} from "./store/catalog.ts";
 
 loadEnv(scraperEnvSchema);
 const { db, close } = createDb("scraper", process.env, {
@@ -39,14 +46,57 @@ try {
       renamed += 1;
     }
   }
+  const everything = await db
+    .select({
+      id: offer.id,
+      title: offer.title,
+      url: offer.url,
+      productId: offer.productId,
+      method: offer.matchMethod,
+      condition: offer.condition,
+    })
+    .from(offer);
+  const bundles = everything.filter((row) =>
+    isBundleOrComplete(row.title, classifyTitle(row.title) ?? undefined),
+  );
+  await deleteOffersWithProducts(
+    db,
+    bundles.map((row) => row.id),
+  );
+  const dropped = new Set(bundles.map((row) => row.id));
+  let secondHand = 0;
+  let unlinked = 0;
+  for (const row of everything) {
+    if (dropped.has(row.id)) continue;
+    const condition = detectCondition(row.title, row.url);
+    if (condition === "new") continue;
+    if (condition !== row.condition) {
+      await db.update(offer).set({ condition }).where(eq(offer.id, row.id));
+      secondHand += 1;
+    }
+    if (row.productId && row.method !== "ean") {
+      await unlinkOffer(db, row.id, row.productId);
+      unlinked += 1;
+    }
+  }
   const orphans = await db
-    .select({ id: offer.id, sku: offer.merchantSku, title: offer.title, merchant: merchant.slug })
+    .select({
+      id: offer.id,
+      sku: offer.merchantSku,
+      title: offer.title,
+      url: offer.url,
+      merchant: merchant.slug,
+    })
     .from(offer)
     .innerJoin(merchant, eq(merchant.id, offer.merchantId))
     .where(isNull(offer.productId));
   let created = 0;
   let skipped = 0;
   for (const row of orphans) {
+    if (detectCondition(row.title, row.url) !== "new") {
+      skipped += 1;
+      continue;
+    }
     const category = classifyTitle(row.title);
     const categoryId = category ? categories.get(category) : undefined;
     if (!category || !categoryId) {
@@ -71,7 +121,18 @@ try {
     all.map((row) => row.id),
   );
   const after = await counts();
-  console.info(JSON.stringify({ before, after, renamed, linkedNow: created, skipped }));
+  console.info(
+    JSON.stringify({
+      before,
+      after,
+      renamed,
+      linkedNow: created,
+      skipped,
+      bundlesDeleted: bundles.length,
+      secondHandMarked: secondHand,
+      secondHandUnlinked: unlinked,
+    }),
+  );
 } finally {
   await close();
 }

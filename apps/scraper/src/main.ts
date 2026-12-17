@@ -1,81 +1,88 @@
 import { writeFile } from "node:fs/promises";
 import { createDb } from "@redmarket/db";
+import { createSafeClient } from "@redmarket/net";
 import {
   createRedisClient,
   createScrapeDealsQueue,
   createScrapeDealsWorker,
   createScrapeMerchantQueue,
-  createScrapeMerchantWorker,
   QUEUE_PREFIX,
   redisConnection,
 } from "@redmarket/queue";
 import { loadEnv, scraperEnvSchema } from "@redmarket/shared";
 import { dealabsSource } from "./adapters/deals/dealabs.ts";
 import { merchantAdapters } from "./adapters/merchants/index.ts";
-import {
-  DEALS_INTERVAL_MS,
-  DEALS_LOCK_SECONDS,
-  MERCHANT_INTERVAL_MS,
-  MERCHANT_LOCK_SECONDS,
-} from "./config.ts";
-import { log, passDeals, passMerchant } from "./passes.ts";
-import { loadDealSource, loadMerchant } from "./store/catalog.ts";
+import { DEALS_INTERVAL_MS, DEALS_LOCK_SECONDS, MAX_PAGE_BYTES } from "./config.ts";
+import { passDeals } from "./deals-pass.ts";
+import { createRedisPacer } from "./pacer.ts";
+import { createCrawler } from "./run/crawler.ts";
+import { log } from "./run/log.ts";
+import { loadDealSource } from "./store/catalog.ts";
 
 const HEARTBEAT_FILE = "/tmp/heartbeat";
+
+const abortableSleep = (signal: AbortSignal) => (ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 async function main() {
   const env = loadEnv(scraperEnvSchema);
   const { db, close } = createDb("scraper", process.env, { applicationName: "redmarket-scraper" });
   const connection = redisConnection(env.REDIS_URL, "scraper", env.REDIS_SCRAPER_PASSWORD);
-
-  const merchantQueue = createScrapeMerchantQueue(connection);
-  const dealsQueue = createScrapeDealsQueue(connection);
   const redis = createRedisClient(connection);
+  const controller = new AbortController();
+  const sleep = abortableSleep(controller.signal);
 
-  const acquire = async (name: string, seconds: number) =>
-    (await redis.set(`${QUEUE_PREFIX}:scrape.merchant:lock:${name}`, "1", "EX", seconds, "NX")) ===
-    "OK";
-
+  const legacyQueue = createScrapeMerchantQueue(connection);
   for (const slug of Object.keys(merchantAdapters)) {
-    await merchantQueue.upsertJobScheduler(
-      `merchant:${slug}`,
-      { every: MERCHANT_INTERVAL_MS },
-      { name: slug, data: { merchant: slug } },
-    );
+    await legacyQueue.removeJobScheduler(`merchant:${slug}`);
   }
+  await legacyQueue.drain(true);
+  await legacyQueue.close();
+
+  const clients = Object.values(merchantAdapters).map((adapter) => {
+    const client = createSafeClient({ allowedHosts: adapter.hosts, maxBytes: MAX_PAGE_BYTES });
+    const pacer = createRedisPacer(redis, `${QUEUE_PREFIX}:scrape.merchant:pace:${adapter.slug}`);
+    const crawler = createCrawler(adapter, { db, client, log, pacer });
+    void sleep(Math.round(Math.random() * 5_000)).then(() => crawler.run(controller.signal, sleep));
+    return client;
+  });
+
+  const dealsQueue = createScrapeDealsQueue(connection);
   await dealsQueue.upsertJobScheduler(
     `deals:${dealabsSource.slug}`,
     { every: DEALS_INTERVAL_MS },
     { name: dealabsSource.slug, data: { source: dealabsSource.slug } },
   );
-
-  const merchantWorker = createScrapeMerchantWorker(connection, async ({ merchant }) => {
-    const row = await loadMerchant(db, merchant);
-    const recent =
-      row?.lastSuccessAt && Date.now() - row.lastSuccessAt.getTime() < MERCHANT_LOCK_SECONDS * 1000;
-    if (recent || !(await acquire(`m:${merchant}`, MERCHANT_LOCK_SECONDS))) {
-      log.info({ merchant }, "passage ignoré, trop récent");
-      return;
-    }
-    await passMerchant(db, merchant);
-  });
   const dealsWorker = createScrapeDealsWorker(connection, async ({ source }) => {
     const row = await loadDealSource(db, source);
     const recent =
       row?.lastSuccessAt && Date.now() - row.lastSuccessAt.getTime() < DEALS_LOCK_SECONDS * 1000;
-    if (
-      source !== dealabsSource.slug ||
-      recent ||
-      !(await acquire(`d:${source}`, DEALS_LOCK_SECONDS))
-    ) {
+    const lock =
+      source === dealabsSource.slug &&
+      (await redis.set(
+        `${QUEUE_PREFIX}:scrape.merchant:lock:d:${source}`,
+        "1",
+        "EX",
+        DEALS_LOCK_SECONDS,
+        "NX",
+      )) === "OK";
+    if (recent || !lock) {
       log.info({ source }, "passage ignoré, trop récent");
       return;
     }
     await passDeals(db);
   });
-  merchantWorker.on("error", () => log.error({}, "worker scrape.merchant"));
   dealsWorker.on("error", () => log.error({}, "worker scrape.deals"));
-  merchantWorker.on("failed", () => log.error({}, "passage marchand en échec"));
   dealsWorker.on("failed", () => log.error({}, "passage deals en échec"));
 
   const beat = () => writeFile(HEARTBEAT_FILE, String(Date.now())).catch(() => undefined);
@@ -83,11 +90,11 @@ async function main() {
   const timer = setInterval(beat, 30_000);
 
   const shutdown = async () => {
+    controller.abort();
     clearInterval(timer);
-    await merchantWorker.close();
     await dealsWorker.close();
-    await merchantQueue.close();
     await dealsQueue.close();
+    for (const client of clients) await client.close();
     redis.disconnect();
     await close();
     process.exit(0);

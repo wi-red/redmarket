@@ -1,0 +1,317 @@
+import type { Database } from "@redmarket/db";
+import type { SafeClient } from "@redmarket/net";
+import type { MerchantAdapter } from "../adapters/types.ts";
+import { detectEmptyPageChallenge } from "../block.ts";
+import { classifyCandidate } from "../extract/classify.ts";
+import { detectCondition } from "../extract/exclusion.ts";
+import type { CategorySlug, Offer } from "../extract/types.ts";
+import { createPoliteFetcher } from "../fetcher.ts";
+import { crossKey } from "../normalize/cross.ts";
+import { classifyTitle, extractSpecs } from "../normalize/specs.ts";
+import type { Pacer } from "../pacer.ts";
+import {
+  categoryIds,
+  ensureProduct,
+  loadMerchant,
+  markDetailChecked,
+  neverOpenedOffers,
+  type OfferRow,
+  oldestStaleOffer,
+  recomputeStats,
+  setMerchantStatus,
+  titlesOfOtherMerchants,
+  upsertOffers,
+} from "../store/catalog.ts";
+import type { Logger } from "./log.ts";
+
+export const LIST_INTERVAL_MS = 6 * 3_600_000;
+export const REFRESH_AFTER_MS = 6 * 3_600_000;
+export const IDLE_WAIT_MS = 5 * 60_000;
+
+export type StepResult =
+  | {
+      kind: "list";
+      category: CategorySlug;
+      offers: number;
+      created: number;
+      excluded: number;
+      invalid: number;
+    }
+  | { kind: "detail"; offerId: string; matched: boolean; priceUpdated: boolean }
+  | { kind: "idle" }
+  | { kind: "skipped"; reason: string }
+  | { kind: "blocked"; reason: string }
+  | { kind: "error"; reason: string };
+
+export type CrawlerOptions = {
+  db: Database;
+  client: SafeClient;
+  log: Logger;
+  pacer: Pacer;
+  listIntervalMs?: number;
+  refreshAfterMs?: number;
+  now?: () => number;
+};
+
+const isoOffer = (row: OfferRow, patch: Partial<Offer>): Offer => ({
+  sku: row.merchantSku,
+  title: row.title,
+  url: row.url,
+  priceCents: row.priceCents,
+  currency: row.currency,
+  availability: row.availability,
+  condition: row.condition,
+  ...patch,
+});
+
+export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions) {
+  const { db, log } = options;
+  const now = options.now ?? Date.now;
+  const listInterval = options.listIntervalMs ?? LIST_INTERVAL_MS;
+  const refreshAfter = options.refreshAfterMs ?? REFRESH_AFTER_MS;
+  const fetcher = createPoliteFetcher({
+    client: options.client,
+    origin: adapter.origin,
+    pacer: options.pacer,
+    now,
+  });
+  const lastListAt = new Map<string, number>();
+  let consecutiveErrors = 0;
+  let startedSuccessAt: number | null = null;
+  let cross: { at: number; counts: Map<string, number> } | null = null;
+  let categories: Map<string, number> | null = null;
+
+  async function crossCounts(merchantId: number) {
+    if (cross && now() - cross.at < 3_600_000) return cross.counts;
+    const counts = new Map<string, number>();
+    for (const title of await titlesOfOtherMerchants(db, merchantId)) {
+      for (const category of ["gpu", "cpu", "ssd"] as const) {
+        const key = crossKey(category, title);
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    cross = { at: now(), counts };
+    return counts;
+  }
+
+  async function block(merchantId: number, reason: string): Promise<StepResult> {
+    await setMerchantStatus(db, merchantId, {
+      status: "disabled",
+      lastError: `bloqué : ${reason}`,
+    });
+    log.error({ merchant: adapter.slug, reason }, "marchand désactivé");
+    return { kind: "blocked", reason };
+  }
+
+  async function doList(
+    merchantId: number,
+    list: MerchantAdapter["lists"][number],
+  ): Promise<StepResult> {
+    const result = await fetcher.get(list.url);
+    if (result.kind === "blocked") return block(merchantId, result.reason);
+    if (result.kind === "robots") {
+      lastListAt.set(list.url, now());
+      log.info({ merchant: adapter.slug, path: result.path }, "interdit par robots.txt");
+      return { kind: "skipped", reason: "robots.txt" };
+    }
+    if (result.kind === "error") {
+      lastListAt.set(list.url, now() - listInterval + 15 * 60_000);
+      await setMerchantStatus(db, merchantId, { status: "error", lastError: result.message });
+      return { kind: "error", reason: result.message };
+    }
+    const candidates = adapter.parseList(result.text);
+    if (candidates.length === 0) {
+      const verdict = detectEmptyPageChallenge(result.text);
+      if (verdict.blocked) return block(merchantId, verdict.reason);
+      lastListAt.set(list.url, now() - listInterval + 15 * 60_000);
+      const reason = `aucune offre extraite (${list.category})`;
+      await setMerchantStatus(db, merchantId, { status: "error", lastError: reason });
+      return { kind: "error", reason };
+    }
+    const offers = new Map<string, Offer>();
+    let excluded = 0;
+    let invalid = 0;
+    for (const candidate of candidates) {
+      const classified = classifyCandidate(adapter, candidate, list.category);
+      if (classified.kind === "offer") offers.set(classified.offer.sku, classified.offer);
+      else if (classified.kind === "excluded") excluded += 1;
+      else invalid += 1;
+    }
+    categories ??= await categoryIds(db);
+    const categoryId = categories.get(list.category);
+    const stored = await upsertOffers(db, merchantId, [...offers.values()]);
+    const affected: string[] = [];
+    let created = 0;
+    for (const entry of stored) {
+      const offer = offers.get(entry.sku) as Offer;
+      if (entry.productId) {
+        if (entry.priceChanged) affected.push(entry.productId);
+        continue;
+      }
+      if (!categoryId) continue;
+      const ensured = await ensureProduct(db, {
+        offerId: entry.id,
+        merchantSlug: adapter.slug,
+        sku: offer.sku,
+        currentProductId: null,
+        category: list.category,
+        categoryId,
+        title: offer.title,
+        brand: offer.brand,
+        ean: offer.ean,
+        mpn: offer.mpn,
+        specs: extractSpecs(list.category, offer.title, offer.subtitle),
+        condition: offer.condition,
+      });
+      if (ensured.productId) affected.push(ensured.productId);
+      if (ensured.created) created += 1;
+    }
+    await recomputeStats(db, affected);
+    lastListAt.set(list.url, now());
+    consecutiveErrors = 0;
+    await setMerchantStatus(db, merchantId, { status: "ok", success: true });
+    log.info(
+      {
+        merchant: adapter.slug,
+        category: list.category,
+        offers: offers.size,
+        created,
+        excluded,
+        invalid,
+      },
+      "liste lue",
+    );
+    return {
+      kind: "list",
+      category: list.category,
+      offers: offers.size,
+      created,
+      excluded,
+      invalid,
+    };
+  }
+
+  async function pickDetail(merchantId: number): Promise<OfferRow | null> {
+    const fresh = await neverOpenedOffers(db, merchantId, 300);
+    if (fresh.length > 0) {
+      const counts = await crossCounts(merchantId);
+      let best = fresh[0] as OfferRow;
+      let bestScore = -1;
+      for (const row of fresh) {
+        const category = classifyTitle(row.title);
+        const key = category ? crossKey(category, row.title) : null;
+        const score = key ? (counts.get(key) ?? 0) : 0;
+        if (score > bestScore) {
+          best = row;
+          bestScore = score;
+        }
+      }
+      return best;
+    }
+    return oldestStaleOffer(db, merchantId, new Date(now() - refreshAfter));
+  }
+
+  async function doDetail(merchantId: number, row: OfferRow): Promise<StepResult> {
+    if (!adapter.hosts.includes(new URL(row.url).hostname)) {
+      await markDetailChecked(db, row.id);
+      return { kind: "skipped", reason: "hôte hors adapter" };
+    }
+    const result = await fetcher.get(row.url);
+    if (result.kind === "blocked") return block(merchantId, result.reason);
+    await markDetailChecked(db, row.id);
+    if (result.kind === "robots") return { kind: "skipped", reason: "robots.txt" };
+    if (result.kind === "error") {
+      if (result.status === 404 || result.status === 410) {
+        const [stored] = await upsertOffers(db, merchantId, [
+          isoOffer(row, { availability: "out_of_stock" }),
+        ]);
+        if (stored?.productId) await recomputeStats(db, [stored.productId]);
+        return { kind: "detail", offerId: row.id, matched: false, priceUpdated: true };
+      }
+      consecutiveErrors += 1;
+      return { kind: "error", reason: result.message };
+    }
+    consecutiveErrors = 0;
+    const detail = adapter.parseDetail(result.text);
+    const merge = (...values: Offer["condition"][]): Offer["condition"] =>
+      values.find((value) => value === "refurbished") ??
+      values.find((value) => value === "used") ??
+      "new";
+    const condition = merge(
+      row.condition,
+      detectCondition(row.title, row.url),
+      detail.condition ?? "new",
+    );
+    const priceUpdated = detail.priceCents !== undefined || condition !== row.condition;
+    const [stored] = await upsertOffers(db, merchantId, [
+      isoOffer(row, {
+        priceCents: detail.priceCents ?? row.priceCents,
+        availability: detail.availability ?? row.availability,
+        condition,
+      }),
+    ]);
+    const affected: string[] = [];
+    if (stored?.productId) affected.push(stored.productId);
+    let matched = false;
+    const category = classifyTitle(row.title);
+    categories ??= await categoryIds(db);
+    const categoryId = category ? categories.get(category) : undefined;
+    if (category && categoryId && (detail.ean || detail.mpn || condition !== "new")) {
+      const ensured = await ensureProduct(db, {
+        offerId: row.id,
+        merchantSlug: adapter.slug,
+        sku: row.merchantSku,
+        currentProductId: row.productId,
+        category,
+        categoryId,
+        title: row.title,
+        brand: detail.brand,
+        ean: detail.ean,
+        mpn: detail.mpn,
+        specs: extractSpecs(category, row.title),
+        condition,
+      });
+      if (ensured.productId) {
+        affected.push(ensured.productId);
+        matched = ensured.method !== "sku";
+      }
+    }
+    await recomputeStats(db, affected);
+    return { kind: "detail", offerId: row.id, matched, priceUpdated };
+  }
+
+  async function step(): Promise<StepResult> {
+    const row = await loadMerchant(db, adapter.slug);
+    if (!row?.enabled || row.status === "disabled") {
+      return { kind: "skipped", reason: row ? "désactivé" : "marchand inconnu" };
+    }
+    startedSuccessAt ??= row.lastSuccessAt?.getTime() ?? 0;
+    for (const list of adapter.lists) {
+      const last = lastListAt.get(list.url) ?? startedSuccessAt;
+      if (now() - last >= listInterval) return doList(row.id, list);
+    }
+    const target = await pickDetail(row.id);
+    if (!target) return { kind: "idle" };
+    return doDetail(row.id, target);
+  }
+
+  async function run(signal: AbortSignal, sleep: (ms: number) => Promise<void>) {
+    while (!signal.aborted) {
+      let wait = 0;
+      try {
+        const result = await step();
+        if (result.kind === "idle") wait = IDLE_WAIT_MS;
+        else if (result.kind === "blocked" || result.kind === "skipped") wait = 10 * 60_000;
+        else if (result.kind === "error" || consecutiveErrors > 0) {
+          wait = Math.min(15 * 60_000, 30_000 * 2 ** Math.min(consecutiveErrors, 5));
+        }
+      } catch {
+        log.error({ merchant: adapter.slug }, "étape en échec");
+        wait = 60_000;
+      }
+      if (wait > 0 && !signal.aborted) await sleep(wait);
+    }
+  }
+
+  return { step, run };
+}

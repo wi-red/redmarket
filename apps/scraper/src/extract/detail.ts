@@ -1,6 +1,14 @@
 import * as cheerio from "cheerio";
+import { type Condition, conditionFromSchemaOrg } from "./exclusion.ts";
 import { readJsonLd } from "./jsonld.ts";
-import { type Identifiers, validGtin } from "./types.ts";
+import { availabilityFrom, parsePriceCents } from "./price.ts";
+import { type Availability, type Identifiers, validGtin } from "./types.ts";
+
+export type Detail = Identifiers & {
+  priceCents?: number;
+  availability?: Availability;
+  condition?: Condition;
+};
 
 const text = (value: unknown): string | undefined => {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -12,10 +20,30 @@ const text = (value: unknown): string | undefined => {
   return undefined;
 };
 
-export function parseDetailJsonLd(html: string): Identifiers {
+export function parseDetailJsonLd(html: string): Detail {
   const $ = cheerio.load(html);
-  const found: Identifiers = {};
+  const found: Detail = {};
   for (const product of readJsonLd($)) {
+    const offers = [product.offers]
+      .flat()
+      .filter(
+        (entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null,
+      );
+    const first = offers[0];
+    if (first && found.priceCents === undefined) {
+      const price = first.price ?? first.lowPrice;
+      const cents = parsePriceCents(
+        typeof price === "number" || typeof price === "string" ? price : null,
+      );
+      if (cents) {
+        found.priceCents = cents;
+        found.availability = availabilityFrom(text(first.availability));
+      }
+    }
+    const condition = conditionFromSchemaOrg(
+      text(first?.itemCondition) ?? text(product.itemCondition),
+    );
+    if (condition && !found.condition) found.condition = condition;
     const gtin = text(
       product.gtin13 ?? product.gtin ?? product.gtin14 ?? product.gtin12 ?? product.gtin8,
     )?.replace(/\D/g, "");
@@ -42,6 +70,6 @@ export function parseDetailMeta(html: string): Identifiers {
   return found;
 }
 
-export function parseDetail(html: string): Identifiers {
+export function parseDetail(html: string): Detail {
   return { ...parseDetailMeta(html), ...parseDetailJsonLd(html) };
 }

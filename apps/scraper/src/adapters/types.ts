@@ -1,4 +1,5 @@
-import type { Candidate, CategorySlug, Identifiers } from "../extract/types.ts";
+import type { Detail } from "../extract/detail.ts";
+import type { Candidate, CategorySlug } from "../extract/types.ts";
 
 export type ListPage = { category: CategorySlug; url: string };
 
@@ -9,5 +10,5 @@ export type MerchantAdapter = {
   lists: readonly ListPage[];
   skuFromUrl: (url: string) => string | undefined;
   parseList: (html: string) => Candidate[];
-  parseDetail: (html: string) => Identifiers;
+  parseDetail: (html: string) => Detail;
 };

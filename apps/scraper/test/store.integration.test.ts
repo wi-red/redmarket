@@ -146,7 +146,7 @@ run("stockage des offres et produits", () => {
     );
     expect(history.rows[0].n).toBe(1);
 
-    await recomputeStats(scraper.db, [withEan.productId]);
+    await recomputeStats(scraper.db, [withEan.productId as string]);
     const stats = await owner.query(
       "select best_price_cents, best_offer_id, min30d_cents, avg30d_cents from product_price_stats where product_id = $1",
       [withEan.productId],
@@ -157,6 +157,73 @@ run("stockage des offres et produits", () => {
       min30d_cents: 55000,
     });
     expect(stats.rows[0].avg30d_cents).toBe(57500);
+  });
+
+  it("un reconditionné ne se rapproche que par EAN et reste hors des statistiques du neuf", async () => {
+    const ean = randomEan();
+    const fresh = make("R1", 70000);
+    const [storedNew] = await upsertOffers(scraper.db, ldlcId, [fresh]);
+    const created = await ensureProduct(
+      scraper.db,
+      input(storedNew?.id as string, fresh, "ldlc", null, { ean, mpn: `MPN-R-${tag}` }),
+    );
+    const refurbished = { ...make("R2", 30000), condition: "refurbished" as const };
+    const [storedRefurb] = await upsertOffers(scraper.db, topachatId, [refurbished]);
+    expect(storedRefurb?.productId).toBeNull();
+
+    const byMpn = await ensureProduct(
+      scraper.db,
+      input(storedRefurb?.id as string, refurbished, "topachat", null, {
+        mpn: `MPN-R-${tag}`,
+        condition: "refurbished",
+      }),
+    );
+    expect(byMpn.productId).toBeNull();
+    const none = await ensureProduct(
+      scraper.db,
+      input(storedRefurb?.id as string, refurbished, "topachat", null, {
+        condition: "refurbished",
+      }),
+    );
+    expect(none.productId).toBeNull();
+    const row = await owner.query("select condition, product_id from offer where id = $1", [
+      storedRefurb?.id,
+    ]);
+    expect(row.rows[0]).toEqual({ condition: "refurbished", product_id: null });
+
+    const byEan = await ensureProduct(
+      scraper.db,
+      input(storedRefurb?.id as string, refurbished, "topachat", null, {
+        ean,
+        condition: "refurbished",
+      }),
+    );
+    expect(byEan).toMatchObject({ productId: created.productId, method: "ean" });
+
+    await recomputeStats(scraper.db, [created.productId as string]);
+    const stats = await owner.query(
+      "select best_price_cents, best_offer_id, min30d_cents, avg30d_cents from product_price_stats where product_id = $1",
+      [created.productId],
+    );
+    expect(stats.rows[0]).toMatchObject({
+      best_price_cents: 70000,
+      best_offer_id: storedNew?.id,
+      min30d_cents: 70000,
+      avg30d_cents: 70000,
+    });
+  });
+
+  it("un offre neuve devenue reconditionnée se détache de son produit sans EAN", async () => {
+    const offer = make("R3", 50000);
+    const [stored] = await upsertOffers(scraper.db, ldlcId, [offer]);
+    const solo = await ensureProduct(scraper.db, input(stored?.id as string, offer, "ldlc", null));
+    const result = await ensureProduct(
+      scraper.db,
+      input(stored?.id as string, offer, "ldlc", solo.productId, { condition: "used" }),
+    );
+    expect(result.productId).toBeNull();
+    const gone = await owner.query("select 1 from product where id = $1", [solo.productId]);
+    expect(gone.rowCount).toBe(0);
   });
 
   it("rapproche par MPN et marque seulement", async () => {

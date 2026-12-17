@@ -37,6 +37,7 @@ export const rawOfferSchema = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/),
   availability: z.enum(AVAILABILITIES),
   brand: titleText(100).optional(),
+  condition: z.enum(["new", "refurbished", "used"]).default("new"),
   ean: gtinSchema.optional(),
   mpn: z
     .string()

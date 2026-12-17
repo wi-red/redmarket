@@ -1,12 +1,12 @@
 type Rule = { allow: boolean; pattern: string };
 
-export type RobotsRules = { rules: Rule[] };
+export type RobotsRules = { rules: Rule[]; crawlDelayMs?: number };
 
 const AGENT = "redmarket";
 
 export function parseRobots(text: string): RobotsRules {
-  const groups: { agents: string[]; rules: Rule[] }[] = [];
-  let current: { agents: string[]; rules: Rule[] } | null = null;
+  const groups: { agents: string[]; rules: Rule[]; delay?: number }[] = [];
+  let current: { agents: string[]; rules: Rule[]; delay?: number } | null = null;
   let lastWasAgent = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, "").trim();
@@ -25,7 +25,10 @@ export function parseRobots(text: string): RobotsRules {
     }
     lastWasAgent = false;
     if (!current) continue;
-    if (key === "allow" || key === "disallow") {
+    if (key === "crawl-delay") {
+      const seconds = Number(value);
+      if (Number.isFinite(seconds) && seconds > 0) current.delay = seconds;
+    } else if (key === "allow" || key === "disallow") {
       current.rules.push({ allow: key === "allow", pattern: value });
     }
   }
@@ -34,7 +37,11 @@ export function parseRobots(text: string): RobotsRules {
   );
   const chosen =
     specific.length > 0 ? specific : groups.filter((group) => group.agents.includes("*"));
-  return { rules: chosen.flatMap((group) => group.rules) };
+  const delay = Math.max(0, ...chosen.map((group) => group.delay ?? 0));
+  return {
+    rules: chosen.flatMap((group) => group.rules),
+    ...(delay > 0 ? { crawlDelayMs: Math.min(delay, 120) * 1000 } : {}),
+  };
 }
 
 function toRegex(pattern: string): RegExp {
