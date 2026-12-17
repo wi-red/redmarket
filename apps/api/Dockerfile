@@ -1,4 +1,4 @@
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -14,7 +14,7 @@ FROM base AS deps
 COPY . .
 RUN pnpm install --frozen-lockfile --prod --filter @redmarket/api...
 
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS runtime
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app/apps/api
 COPY --from=deps --chown=1000:1000 /app/node_modules /app/node_modules
