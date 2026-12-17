@@ -1,0 +1,29 @@
+{
+  "name": "@redmarket/scraper",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "once": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/once.ts",
+    "dev:scraper": "node --watch --conditions=@redmarket/source --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@redmarket/db": "workspace:*",
+    "@redmarket/net": "workspace:*",
+    "@redmarket/queue": "workspace:*",
+    "@redmarket/shared": "workspace:*",
+    "cheerio": "1.2.0",
+    "drizzle-orm": "0.45.4",
+    "fast-xml-parser": "5.12.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@redmarket/config": "workspace:*",
+    "@types/node": "26.6.6",
+    "vitest": "5.1.1"
+  }
+}
