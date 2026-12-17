@@ -27,7 +27,7 @@ export function AccountPanel() {
   if (isPending || !data) return <p className="text-sm text-zinc-400">Chargement…</p>;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <Card className="flex flex-col gap-3">
         <CardTitle>Mon compte</CardTitle>
         <p className="text-sm text-zinc-400">

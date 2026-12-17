@@ -13,12 +13,15 @@ function files(dir: string): string[] {
 
 const sources = files(root).filter((path) => /\.(ts|tsx)$/.test(path));
 const secureForm = join(root, "components/ui/secure-form.tsx");
+const searchForm = join(root, "components/ui/search-form.tsx");
 const button = join(root, "components/ui/button.tsx");
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("formulaires de apps/web", () => {
   it("utilisent SecureForm, jamais un <form> natif", () => {
-    const offenders = sources.filter((p) => p !== secureForm && /<form[\s>]/.test(read(p)));
+    const offenders = sources.filter(
+      (p) => p !== secureForm && p !== searchForm && /<form[\s>]/.test(read(p)),
+    );
     expect(offenders).toEqual([]);
   });
 
@@ -40,6 +43,12 @@ describe("formulaires de apps/web", () => {
     const source = read(secureForm);
     expect(source.indexOf("{...props}")).toBeGreaterThan(-1);
     expect(source.indexOf("{...props}")).toBeLessThan(source.indexOf('method="post"'));
+  });
+
+  it("le formulaire de recherche est en GET et ne contient aucun mot de passe", () => {
+    const source = read(searchForm);
+    expect(source).toMatch(/method="get"/);
+    expect(source).not.toMatch(/password/i);
   });
 
   it("n'utilisent aucun bouton d'envoi natif", () => {

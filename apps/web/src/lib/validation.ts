@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+z.config({ jitless: true });
+
 export const emailSchema = z.email("Adresse email invalide").max(254, "Adresse email invalide");
 
 export const passwordSchema = z

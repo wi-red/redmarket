@@ -17,8 +17,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-dvh font-sans antialiased">
         <Providers>
           <SiteHeader />
-          <main className="mx-auto w-full max-w-md px-4 py-10">{children}</main>
-          <footer className="mx-auto flex max-w-md justify-center gap-4 px-4 pb-10 text-sm text-zinc-500">
+          <main className="mx-auto w-full max-w-5xl px-4 py-10">{children}</main>
+          <footer className="mx-auto flex max-w-5xl justify-center gap-4 px-4 pb-10 text-sm text-zinc-500">
             <a href="/confidentialite">Confidentialité</a>
             <a href="/mentions-legales">Mentions légales</a>
           </footer>

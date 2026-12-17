@@ -11,7 +11,7 @@ const TREATMENTS = [
     retention:
       "Durée du compte. Comptes non vérifiés supprimés après 7 jours. Comptes inactifs supprimés après 3 ans, avec un email de préavis.",
     recipients:
-      "Hébergeur du serveur ; Google et Discord si vous vous connectez par leur intermédiaire ; Pwned Passwords (seul un court préfixe d'empreinte du mot de passe est transmis)",
+      "Hébergeur du serveur ; Pwned Passwords (seul un court préfixe d'empreinte du mot de passe est transmis)",
   },
   {
     name: "Emails transactionnels",
@@ -29,11 +29,10 @@ const TREATMENTS = [
   },
   {
     name: "Ordres d'achat et alertes",
-    data: "Ordres, abonnements aux notifications push, email",
+    data: "Ordres d'achat, email",
     basis: "Contrat",
     retention: "Durée du compte",
-    recipients:
-      "Resend ; services de notification push des navigateurs (Google, Mozilla, Microsoft, Apple)",
+    recipients: "Resend (envoi des emails)",
   },
   {
     name: "Profil PC",
