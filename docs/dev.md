@@ -77,6 +77,10 @@ Ne jamais importer la CA du Caddy e2e (port 8444) dans le magasin de l'hôte : p
 
 En cas de doute sur cette clé : supprimer la CA de confiance (`sudo trust anchor --remove` sur `root.crt`), supprimer `~/.local/share/caddy/pki/`, relancer `pnpm dev` et réimporter le nouveau `root.crt`.
 
+## Tests d'intégration et `pnpm dev`
+- `pnpm test` peut tourner pendant `pnpm dev` : les tests de la file `notify.email` utilisent la base Redis logique 15 (la base 0 sert au dev), donc l'api-jobs de dev ne consomme pas leurs jobs et les tests ne lisent ni n'effacent aucune clé du dev. Le préfixe de file et les ACL sont inchangés.
+- Les tests de `apps/api` échouent si un appel réseau vise un hôte non local (garde dans `apps/api/test/setup/no-external-network.ts`). La réponse Pwned Passwords de référence est enregistrée dans `apps/api/test/fixtures/`.
+
 ## Tests e2e
 - `pnpm test:e2e` construit les images et lance `infra/compose.yaml` + `infra/compose.e2e.yaml`.
 - En Docker rootless, RootlessKit masque l'IP source des connexions qui passent par un port publié. Playwright et les clients de test tournent donc dans des conteneurs sur le réseau `e2e-clients` (où seul Caddy les rejoint), à IP fixes (IPv4 et IPv6 ULA), sans passer par le port publié.

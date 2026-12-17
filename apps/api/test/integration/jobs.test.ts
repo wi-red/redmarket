@@ -22,6 +22,11 @@ import {
   waitReady,
 } from "./harness.ts";
 
+const QUEUE_TEST_DB = 15;
+
+const testQueueConnection = (...args: Parameters<typeof redisConnection>) =>
+  Object.assign(redisConnection(...args), { db: QUEUE_TEST_DB });
+
 describe.skipIf(!integrationEnabled)("api-jobs", () => {
   const env = integrationEnabled ? envForTests() : (undefined as never);
   const jobsPassword = process.env.REDIS_API_JOBS_PASSWORD as string;
@@ -71,7 +76,7 @@ describe.skipIf(!integrationEnabled)("api-jobs", () => {
     let countersRedis: ReturnType<typeof createRedis>;
 
     beforeAll(async () => {
-      queue = createEmailQueue(redisConnection(env.REDIS_URL, "api", env.REDIS_API_PASSWORD));
+      queue = createEmailQueue(testQueueConnection(env.REDIS_URL, "api", env.REDIS_API_PASSWORD));
       h = await createHarness({ sendMail: createSendMail(queue) });
       countersRedis = createRedis(env.REDIS_URL, "api-jobs", jobsPassword, "test-jobs");
       await waitReady(countersRedis);
@@ -87,7 +92,7 @@ describe.skipIf(!integrationEnabled)("api-jobs", () => {
         log: { info: () => undefined, error: () => undefined },
       });
       worker = createEmailWorker(
-        redisConnection(env.REDIS_URL, "api-jobs", jobsPassword),
+        testQueueConnection(env.REDIS_URL, "api-jobs", jobsPassword),
         async (payload) => {
           await consume(payload);
         },
