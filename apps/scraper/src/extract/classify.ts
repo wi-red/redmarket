@@ -24,7 +24,11 @@ export function classifyCandidate(
   };
 }
 
-export function validateCandidate(adapter: MerchantAdapter, candidate: Candidate): Offer | null {
-  const result = classifyCandidate(adapter, candidate);
+export function validateCandidate(
+  adapter: MerchantAdapter,
+  candidate: Candidate,
+  category?: string,
+): Offer | null {
+  const result = classifyCandidate(adapter, candidate, category);
   return result.kind === "offer" ? result.offer : null;
 }

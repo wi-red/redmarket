@@ -10,7 +10,8 @@
     "once": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/once.ts",
     "dev:scraper": "node --watch --conditions=@redmarket/source --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "backfill": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/backfill.ts"
+    "backfill": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/backfill.ts",
+    "duplicates": "node --conditions=@redmarket/source --env-file-if-exists=../../.env src/duplicates-cli.ts"
   },
   "dependencies": {
     "@redmarket/db": "workspace:*",

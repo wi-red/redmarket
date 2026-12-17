@@ -233,6 +233,7 @@ export type StoredOffer = {
   productId: string | null;
   isNew: boolean;
   priceChanged: boolean;
+  marketplace: boolean;
 };
 
 export async function upsertOffers(
@@ -303,6 +304,7 @@ export async function upsertOffers(
           productId: null,
           isNew: true,
           priceChanged: true,
+          marketplace: false,
         });
         continue;
       }
@@ -333,6 +335,7 @@ export async function upsertOffers(
         productId: current.productId,
         isNew: false,
         priceChanged: changed,
+        marketplace: current.marketplace,
       });
     }
     return stored;
@@ -412,7 +415,13 @@ export async function neverOpenedOffers(db: Database, merchantId: number, limit:
   return db
     .select()
     .from(offer)
-    .where(and(eq(offer.merchantId, merchantId), isNull(offer.detailCheckedAt)))
+    .where(
+      and(
+        eq(offer.merchantId, merchantId),
+        eq(offer.marketplace, false),
+        isNull(offer.detailCheckedAt),
+      ),
+    )
     .orderBy(asc(offer.createdAt))
     .limit(limit);
 }
@@ -424,6 +433,7 @@ export async function oldestStaleOffer(db: Database, merchantId: number, before:
     .where(
       and(
         eq(offer.merchantId, merchantId),
+        eq(offer.marketplace, false),
         lt(offer.lastSeenAt, before),
         or(isNull(offer.detailCheckedAt), lt(offer.detailCheckedAt, before)),
       ),
@@ -463,5 +473,21 @@ export async function unlinkOffer(db: Database, offerId: string, productId: stri
       })
       .where(eq(offer.id, offerId));
     await dropIfEmpty(tx, productId);
+  });
+}
+
+export async function markMarketplace(db: Database, offerId: string, productId: string | null) {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(offer)
+      .set({
+        marketplace: true,
+        productId: null,
+        matchStatus: "pending_review",
+        matchMethod: null,
+        matchConfidence: null,
+      })
+      .where(eq(offer.id, offerId));
+    if (productId) await dropIfEmpty(tx, productId);
   });
 }

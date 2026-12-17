@@ -10,8 +10,12 @@ const MULTI_PACK = /\((?:x|lot de|pack de)\s?\d+\)|\b(?:pack|kit|lot|coffret)\b/
 const COMPLETE_PC =
   /\b(?:pc\s+(?:portable|gamer|gaming|complet|de bureau|fixe|tout[- ]en[- ]un)|ordinateur|laptop|notebook|unité centrale|mini[- ]?pc|configuration complète|tour gamer)\b/iu;
 
+const FOR_A_PC =
+  /(?:pour|compatibles?|destiné à|dédié à|\bsur)\s+(?:les?\s+|un\s+|une\s+|des\s+|votre\s+|mon\s+)?(?:pc|ordinateurs?|laptops?|notebooks?|mini[- ]?pc)\b(?:\s+(?:portables?|de bureau|gamer|gaming|fixes?))*/giu;
+
 export function isBundleOrComplete(title: string, category?: string): boolean {
-  if (ALWAYS_BUNDLE.test(title) || COMPLETE_PC.test(title)) return true;
+  const withoutUsage = title.replace(FOR_A_PC, " ");
+  if (ALWAYS_BUNDLE.test(title) || COMPLETE_PC.test(withoutUsage)) return true;
   const soldPerUnit = category === undefined || UNIT_CATEGORIES.has(category);
   return soldPerUnit && MULTI_PACK.test(title);
 }

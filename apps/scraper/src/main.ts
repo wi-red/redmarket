@@ -12,8 +12,14 @@ import {
 import { loadEnv, scraperEnvSchema } from "@redmarket/shared";
 import { dealabsSource } from "./adapters/deals/dealabs.ts";
 import { merchantAdapters } from "./adapters/merchants/index.ts";
-import { DEALS_INTERVAL_MS, DEALS_LOCK_SECONDS, MAX_PAGE_BYTES } from "./config.ts";
+import {
+  DEALS_INTERVAL_MS,
+  DEALS_LOCK_SECONDS,
+  DUPLICATES_INTERVAL_MS,
+  MAX_PAGE_BYTES,
+} from "./config.ts";
 import { passDeals } from "./deals-pass.ts";
+import { applyDuplicates } from "./duplicates.ts";
 import { createRedisPacer } from "./pacer.ts";
 import { createCrawler } from "./run/crawler.ts";
 import { log } from "./run/log.ts";
@@ -85,6 +91,11 @@ async function main() {
   dealsWorker.on("error", () => log.error({}, "worker scrape.deals"));
   dealsWorker.on("failed", () => log.error({}, "passage deals en échec"));
 
+  const checkDuplicates = () =>
+    applyDuplicates(db, log).catch(() => log.error({}, "détection des doublons en échec"));
+  const duplicatesTimer = setInterval(checkDuplicates, DUPLICATES_INTERVAL_MS);
+  void sleep(10 * 60_000).then(() => (controller.signal.aborted ? undefined : checkDuplicates()));
+
   const beat = () => writeFile(HEARTBEAT_FILE, String(Date.now())).catch(() => undefined);
   await beat();
   const timer = setInterval(beat, 30_000);
@@ -92,6 +103,7 @@ async function main() {
   const shutdown = async () => {
     controller.abort();
     clearInterval(timer);
+    clearInterval(duplicatesTimer);
     await dealsWorker.close();
     await dealsQueue.close();
     for (const client of clients) await client.close();

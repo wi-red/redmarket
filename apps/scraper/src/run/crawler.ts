@@ -14,6 +14,7 @@ import {
   ensureProduct,
   loadMerchant,
   markDetailChecked,
+  markMarketplace,
   neverOpenedOffers,
   type OfferRow,
   oldestStaleOffer,
@@ -138,29 +139,31 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
       else invalid += 1;
     }
     categories ??= await categoryIds(db);
-    const categoryId = categories.get(list.category);
     const stored = await upsertOffers(db, merchantId, [...offers.values()]);
     const affected: string[] = [];
     let created = 0;
     for (const entry of stored) {
       const offer = offers.get(entry.sku) as Offer;
+      if (entry.marketplace || adapter.requiresDetail) continue;
       if (entry.productId) {
         if (entry.priceChanged) affected.push(entry.productId);
         continue;
       }
+      const category = classifyTitle(offer.title) ?? list.category;
+      const categoryId = categories.get(category);
       if (!categoryId) continue;
       const ensured = await ensureProduct(db, {
         offerId: entry.id,
         merchantSlug: adapter.slug,
         sku: offer.sku,
         currentProductId: null,
-        category: list.category,
+        category,
         categoryId,
         title: offer.title,
         brand: offer.brand,
         ean: offer.ean,
         mpn: offer.mpn,
-        specs: extractSpecs(list.category, offer.title, offer.subtitle),
+        specs: extractSpecs(category, offer.title, offer.subtitle),
         condition: offer.condition,
       });
       if (ensured.productId) affected.push(ensured.productId);
@@ -233,6 +236,11 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     }
     consecutiveErrors = 0;
     const detail = adapter.parseDetail(result.text);
+    if (detail.marketplace) {
+      await markMarketplace(db, row.id, row.productId);
+      if (row.productId) await recomputeStats(db, [row.productId]);
+      return { kind: "detail", offerId: row.id, matched: false, priceUpdated: false };
+    }
     const merge = (...values: Offer["condition"][]): Offer["condition"] =>
       values.find((value) => value === "refurbished") ??
       values.find((value) => value === "used") ??
@@ -256,7 +264,11 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
     const category = classifyTitle(row.title);
     categories ??= await categoryIds(db);
     const categoryId = category ? categories.get(category) : undefined;
-    if (category && categoryId && (detail.ean || detail.mpn || condition !== "new")) {
+    if (
+      category &&
+      categoryId &&
+      (adapter.requiresDetail || detail.ean || detail.mpn || condition !== "new")
+    ) {
       const ensured = await ensureProduct(db, {
         offerId: row.id,
         merchantSlug: adapter.slug,
@@ -282,8 +294,11 @@ export function createCrawler(adapter: MerchantAdapter, options: CrawlerOptions)
 
   async function step(): Promise<StepResult> {
     const row = await loadMerchant(db, adapter.slug);
-    if (!row?.enabled || row.status === "disabled") {
-      return { kind: "skipped", reason: row ? "désactivé" : "marchand inconnu" };
+    if (!row?.enabled || row.status === "disabled" || row.duplicateOfId !== null) {
+      return {
+        kind: "skipped",
+        reason: !row ? "marchand inconnu" : row.duplicateOfId !== null ? "doublon" : "désactivé",
+      };
     }
     startedSuccessAt ??= row.lastSuccessAt?.getTime() ?? 0;
     for (const list of adapter.lists) {

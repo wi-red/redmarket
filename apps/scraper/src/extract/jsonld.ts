@@ -11,7 +11,8 @@ const isNode = (value: unknown): value is Node =>
 const asArray = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
 
-const typeOf = (node: Node): string[] => asArray(node["@type"]).map(String);
+const typeOf = (node: Node): string[] =>
+  asArray(node["@type"]).map((type) => String(type).toLowerCase());
 
 function collect(value: unknown, out: Node[], depth = 0): void {
   if (depth > 8) return;
@@ -21,10 +22,11 @@ function collect(value: unknown, out: Node[], depth = 0): void {
   }
   if (!isNode(value)) return;
   const types = typeOf(value);
-  if (types.includes("Product")) out.push(value);
-  if (types.includes("ItemList")) collect(value.itemListElement, out, depth + 1);
-  if (types.includes("ListItem")) collect(value.item, out, depth + 1);
+  if (types.includes("product")) out.push(value);
+  if (types.includes("itemlist")) collect(value.itemListElement, out, depth + 1);
+  if (types.includes("listitem")) collect(value.item, out, depth + 1);
   if (value["@graph"]) collect(value["@graph"], out, depth + 1);
+  if (value.mainEntity) collect(value.mainEntity, out, depth + 1);
 }
 
 export function readJsonLd($: cheerio.CheerioAPI): Node[] {

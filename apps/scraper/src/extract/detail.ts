@@ -5,6 +5,7 @@ import { availabilityFrom, parsePriceCents } from "./price.ts";
 import { type Availability, type Identifiers, validGtin } from "./types.ts";
 
 export type Detail = Identifiers & {
+  marketplace?: boolean;
   priceCents?: number;
   availability?: Availability;
   condition?: Condition;

@@ -10,5 +10,6 @@ export type MerchantAdapter = {
   lists: readonly ListPage[];
   skuFromUrl: (url: string) => string | undefined;
   parseList: (html: string) => Candidate[];
+  requiresDetail?: boolean;
   parseDetail: (html: string) => Detail;
 };
