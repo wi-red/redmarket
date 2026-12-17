@@ -37,3 +37,13 @@ export const MAINTENANCE_TASKS = [
 export const maintenanceJobSchema = z.strictObject({ task: z.enum(MAINTENANCE_TASKS) });
 
 export type MaintenanceJob = z.infer<typeof maintenanceJobSchema>;
+
+const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,49}$/);
+
+export const scrapeMerchantJobSchema = z.strictObject({ merchant: slug });
+
+export type ScrapeMerchantJob = z.infer<typeof scrapeMerchantJobSchema>;
+
+export const scrapeDealsJobSchema = z.strictObject({ source: slug });
+
+export type ScrapeDealsJob = z.infer<typeof scrapeDealsJobSchema>;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emailJobSchema, maintenanceJobSchema } from "../src/payloads.ts";
+import {
+  emailJobSchema,
+  maintenanceJobSchema,
+  scrapeDealsJobSchema,
+  scrapeMerchantJobSchema,
+} from "../src/payloads.ts";
 
 describe("emailJobSchema", () => {
   it("accepte un email de vérification", () => {
@@ -44,5 +49,20 @@ describe("maintenanceJobSchema", () => {
   it("accepte une tâche connue seulement", () => {
     expect(maintenanceJobSchema.safeParse({ task: "purge_sessions" }).success).toBe(true);
     expect(maintenanceJobSchema.safeParse({ task: "drop_database" }).success).toBe(false);
+  });
+});
+
+describe("payloads de scraping", () => {
+  it("accepte un slug de marchand et refuse une URL", () => {
+    expect(scrapeMerchantJobSchema.safeParse({ merchant: "ldlc" }).success).toBe(true);
+    expect(scrapeMerchantJobSchema.safeParse({ merchant: "https://evil.test/" }).success).toBe(
+      false,
+    );
+    expect(scrapeMerchantJobSchema.safeParse({ merchant: "ldlc", url: "x" }).success).toBe(false);
+  });
+
+  it("accepte un slug de source de deals", () => {
+    expect(scrapeDealsJobSchema.safeParse({ source: "dealabs" }).success).toBe(true);
+    expect(scrapeDealsJobSchema.safeParse({ source: "../x" }).success).toBe(false);
   });
 });

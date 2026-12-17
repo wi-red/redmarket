@@ -6,6 +6,10 @@ import {
   emailJobSchema,
   type MaintenanceJob,
   maintenanceJobSchema,
+  type ScrapeDealsJob,
+  type ScrapeMerchantJob,
+  scrapeDealsJobSchema,
+  scrapeMerchantJobSchema,
 } from "./payloads.ts";
 
 export function createEmailQueue(connection: RedisConnectionOptions) {
@@ -59,6 +63,56 @@ export function createMaintenanceWorker(
   return new Worker<MaintenanceJob>(
     QUEUE_NAMES.maintenance,
     async (job) => processor(maintenanceJobSchema.parse(job.data)),
+    { connection, prefix: QUEUE_PREFIX, concurrency: 1 },
+  );
+}
+
+const scrapeJobOptions = {
+  attempts: 1,
+  removeOnComplete: { age: 86_400, count: 200 },
+  removeOnFail: { age: 86_400, count: 200 },
+};
+
+export function createScrapeMerchantQueue(connection: RedisConnectionOptions) {
+  return new Queue<ScrapeMerchantJob>(QUEUE_NAMES.scrapeMerchant, {
+    connection,
+    prefix: QUEUE_PREFIX,
+    defaultJobOptions: scrapeJobOptions,
+  });
+}
+
+export function createScrapeDealsQueue(connection: RedisConnectionOptions) {
+  return new Queue<ScrapeDealsJob>(QUEUE_NAMES.scrapeDeals, {
+    connection,
+    prefix: QUEUE_PREFIX,
+    defaultJobOptions: scrapeJobOptions,
+  });
+}
+
+export function createScrapeMerchantWorker(
+  connection: RedisConnectionOptions,
+  processor: (payload: ScrapeMerchantJob) => Promise<void>,
+  options: { concurrency?: number } = {},
+) {
+  return new Worker<ScrapeMerchantJob>(
+    QUEUE_NAMES.scrapeMerchant,
+    async (job) => processor(scrapeMerchantJobSchema.parse(job.data)),
+    {
+      connection,
+      prefix: QUEUE_PREFIX,
+      concurrency: options.concurrency ?? 4,
+      lockDuration: 600_000,
+    },
+  );
+}
+
+export function createScrapeDealsWorker(
+  connection: RedisConnectionOptions,
+  processor: (payload: ScrapeDealsJob) => Promise<void>,
+) {
+  return new Worker<ScrapeDealsJob>(
+    QUEUE_NAMES.scrapeDeals,
+    async (job) => processor(scrapeDealsJobSchema.parse(job.data)),
     { connection, prefix: QUEUE_PREFIX, concurrency: 1 },
   );
 }
