@@ -83,9 +83,9 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | E1.4 | Routes API : recherche avec filtres, fiche produit (meilleur prix par marchand, historique 30 j, indicateur « bon prix »), derniers deals | back | Fait |
 | E1.5 | Accueil (recherche + derniers deals), page produit, retrait de Google/Discord dans `/confidentialite` | front | Fait |
 | E1.6 | Lot 2 : Cdiscount, Grosbill, Cybertek, Infomax, 1fo Discount, PC21, E.Leclerc, Electro Dépôt, Auchan, détection automatique des doublons | scraping | À faire |
-| E1.7 | Contrôle des 6 produits comparés, en commençant par l'ASUS RX 9060 XT (881 à 1 050 €, anormal) : bundle, PC complet ou erreur de rapprochement ? Exclure bundles et PC complets du rapprochement avec un composant seul | scraping | En cours |
-| E1.8 | Rythme du scraper : une requête toutes les 15 à 20 s par site, fiches ouvertes en continu (fin du plafond de 6 fiches par passage) | scraping | En cours |
-| E1.9 | Reconditionnés : détection, badge « Reconditionné » (API + front), exclus du meilleur prix du neuf | scraping, back, front | À faire (avant lot 2) |
+| E1.7 | Contrôle des 6 produits comparés, en commençant par l'ASUS RX 9060 XT (881 à 1 050 €, anormal) : bundle, PC complet ou erreur de rapprochement ? Exclure bundles et PC complets du rapprochement avec un composant seul | scraping | Fait |
+| E1.8 | Rythme du scraper : une requête toutes les 15 à 20 s par site, fiches ouvertes en continu (fin du plafond de 6 fiches par passage) | scraping | Fait |
+| E1.9 | Reconditionnés : détection, badge « Reconditionné » (API + front), exclus du meilleur prix du neuf | scraping, back, front | En cours (scraper fait, API en cours) |
 
 ## Demandes de l'utilisateur pour la suite (2026-12-17, à planifier après le lot 2 sauf avis contraire)
 - **Catégories** : tous les composants usuels d'un PC : boîtiers, alimentations, SSD NVMe et SSD SATA séparés, disques durs, cartes mères, RAM, refroidissement (ventirads, watercooling AIO, ventilateurs), pâte thermique, écrans, etc. Sous-catégories et filtres usuels : formats (ATX, Micro-ATX, Mini-ITX, E-ATX), sockets (AM4, AM5, LGA1700, LGA1851), chipsets, type et fréquence de RAM (DDR4, DDR5), puissance et certification d'alimentation (80+ Bronze à Titanium, modulaire), capacité, interface PCIe Gen, etc. Le maximum de possibilités, sans rendre l'interface illisible.
