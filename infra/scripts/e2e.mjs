@@ -25,10 +25,19 @@ if (!existsSync(path.join(root, ".env"))) {
   process.exit(1);
 }
 
+const diagnose = () => {
+  console.error("test:e2e : diagnostic");
+  docker(["ps", "-a"]);
+  docker(["logs", "--no-color", "--tail", "100", "web", "api", "api-jobs", "caddy"]);
+};
+
 let code = 1;
 try {
   if (docker(["build"]).status !== 0) throw new Error("build");
-  if (docker(["up", "-d", "--wait"]).status !== 0) throw new Error("up");
+  if (docker(["up", "-d", "--wait"]).status !== 0) {
+    diagnose();
+    throw new Error("up");
+  }
   const run = docker([
     "exec",
     "-T",
@@ -41,6 +50,7 @@ try {
     ...process.argv.slice(2),
   ]);
   code = run.status ?? 1;
+  if (code !== 0) diagnose();
 } catch (error) {
   console.error(`test:e2e : échec (${error.message})`);
 } finally {
