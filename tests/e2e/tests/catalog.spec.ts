@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { cspViolations, trackCspViolations, watchPage } from "../lib/browser.ts";
+import { awaitRateBudget, cspViolations, trackCspViolations, watchPage } from "../lib/browser.ts";
 
 const euro = (amount: string) => new RegExp(`${amount}\\s*€`);
 
 test.describe("catalogue", () => {
   test("accueil : bons plans en texte, lien externe sûr, prix barré", async ({ page }) => {
+    await awaitRateBudget(page, 4);
     const problems = watchPage(page);
     await trackCspViolations(page);
     await page.goto("/");
@@ -23,6 +24,7 @@ test.describe("catalogue", () => {
   });
 
   test("recherche, résultats puis page produit avec offres et graphique", async ({ page }) => {
+    await awaitRateBudget(page, 8);
     const problems = watchPage(page);
     await trackCspViolations(page);
     await page.goto("/");
@@ -73,18 +75,13 @@ test.describe("catalogue", () => {
     expect(problems).toEqual([]);
   });
 
-  test("filtres, pagination et état vide reflétés dans l'URL", async ({ page }) => {
+  test("pagination et état vide reflétés dans l'URL", async ({ page }) => {
+    await awaitRateBudget(page, 6);
     const problems = watchPage(page);
-    await page.goto("/recherche?categorie=gpu");
-    await expect(page.getByText("4 produits")).toBeVisible();
-    await page.getByLabel("Mémoire minimale").selectOption("12");
-    await page.waitForURL("**/recherche?categorie=gpu&memoire=12");
-    await expect(page.getByText("2 produits")).toBeVisible();
-
-    await page.goto("/recherche?categorie=ssd");
+    await page.goto("/recherche?categorie=ssd-nvme");
     await expect(page.getByText("Page 1 sur 2")).toBeVisible();
     await page.getByRole("link", { name: "Page suivante" }).click();
-    await page.waitForURL("**/recherche?categorie=ssd&page=2");
+    await page.waitForURL("**/recherche?categorie=ssd-nvme&page=2");
     await expect(page.getByText("Page 2 sur 2")).toBeVisible();
 
     await page.goto("/recherche?q=introuvable-xyz");
@@ -92,7 +89,78 @@ test.describe("catalogue", () => {
     expect(problems).toEqual([]);
   });
 
+  test("filtres : catégorie, case cochée, URL, rechargement, puce supprimée", async ({ page }) => {
+    await awaitRateBudget(page, 12);
+    const problems = watchPage(page);
+    await trackCspViolations(page);
+    await page.goto("/");
+    await page.getByRole("link", { name: /^Alimentations/ }).click();
+    await page.waitForURL("**/recherche?categorie=psu");
+    await expect(page.getByText("3 produits")).toBeVisible();
+
+    await page.getByRole("checkbox", { name: /80\+ Gold/ }).click();
+    await page.waitForURL("**/recherche?categorie=psu&f.certification=gold");
+    await expect(page.getByText("2 produits")).toBeVisible();
+    const chip = page.getByRole("button", { name: /Retirer le filtre Certification : 80\+ Gold/ });
+    await expect(chip).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("2 produits")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /80\+ Gold/ })).toBeChecked();
+    await expect(chip).toBeVisible();
+
+    await page.getByRole("link", { name: "Fixture Alim 750W Gold" }).click();
+    await page.waitForURL("**/produit/fixture-psu-750-gold");
+    await expect(page.locator("dt", { hasText: "Certification" })).toBeVisible();
+    await expect(page.locator("dd", { hasText: "80+ Gold" })).toBeVisible();
+    await page.goBack();
+
+    await chip.click();
+    await page.waitForURL("**/recherche?categorie=psu");
+    await expect(page.getByText("3 produits")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Retirer le filtre/ })).toHaveCount(0);
+
+    expect(await cspViolations(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("filtre de prix et Tout effacer", async ({ page }) => {
+    await awaitRateBudget(page, 10);
+    await page.goto("/recherche?categorie=psu");
+    await expect(page.getByText("3 produits")).toBeVisible();
+    await page.locator("#min-price").fill("100");
+    await page.locator("#min-price").press("Enter");
+    await page.waitForURL("**/recherche?categorie=psu&min.price=100");
+    await expect(page.getByText(/^\d+ produits?$/)).toHaveText("1 produit");
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await page.waitForURL("**/recherche?categorie=psu");
+  });
+
+  test("plage numérique, puis changement de catégorie remet les filtres à zéro", async ({
+    page,
+  }) => {
+    await awaitRateBudget(page, 5);
+    await page.goto("/recherche?categorie=gpu");
+    await expect(page.getByText("4 produits")).toBeVisible();
+    await page.locator("#min-memoryGb").fill("12");
+    await page.locator("#min-memoryGb").press("Enter");
+    await page.waitForURL("**/recherche?categorie=gpu&min.memoryGb=12");
+    await expect(page.getByText("2 produits")).toBeVisible();
+    await page.getByRole("button", { name: /^Processeurs/ }).click();
+    await page.waitForURL("**/recherche?categorie=cpu");
+  });
+
+  test("recherche par mot sans catégorie, puis affinage par catégorie", async ({ page }) => {
+    await awaitRateBudget(page, 4);
+    await page.goto("/recherche?q=fixture");
+    await expect(page.getByRole("heading", { name: /Résultats pour « fixture »/ })).toBeVisible();
+    await page.getByRole("button", { name: /^Alimentations/ }).click();
+    await page.waitForURL("**/recherche?q=fixture&categorie=psu");
+    await expect(page.getByText("3 produits")).toBeVisible();
+  });
+
   test("reconditionné : badge, ligne secondaire, meilleur prix neuf inchangé", async ({ page }) => {
+    await awaitRateBudget(page, 6);
     await page.goto("/recherche?q=rtx+5070");
     const card = page.locator("main li.flex").filter({ hasText: "Fixture RTX 5070 12 Go" });
     await expect(card).toContainText(/549,00\s*€/);
@@ -106,6 +174,7 @@ test.describe("catalogue", () => {
   });
 
   test("un produit inconnu affiche une page 404 propre", async ({ page }) => {
+    await awaitRateBudget(page, 4);
     await page.goto("/produit/inconnu");
     await expect(page.getByRole("heading", { name: "Produit introuvable" })).toBeVisible();
     await page.goto("/produit/%3Cscript%3E");
