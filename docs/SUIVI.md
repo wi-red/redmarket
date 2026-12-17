@@ -101,7 +101,7 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | S2 | Toutes les catégories et sous-catégories : collecte et specs | scraping | Fait |
 | S3 | Filtres par catégorie dans l'API | back | Fait |
 | S4 | Filtres dans le front | front | Fait |
-| S5 | Refonte de l'interface avec le skill frontend-design, en restant sur Next.js (App Router, stack actuelle, pas d'autre framework) | front | En cours |
+| S5 | Refonte de l'interface avec le skill frontend-design, en restant sur Next.js (App Router, stack actuelle, pas d'autre framework) | front | Fait |
 | S6 | Votes positifs et négatifs sur les produits | back puis front | À faire |
 | S7 | Feed de recommandations personnalisé (config + votes), qui suppose une saisie de config (étape 3 de la feuille de route) | back puis front | À faire |
 
