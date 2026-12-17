@@ -129,12 +129,12 @@ describe.skipIf(!enabled)("base de données", () => {
       expect(error.code).toBe("42501");
     });
 
-    it("ne peut écrire ni dans les tables d'auth ni dans le catalogue produit", async () => {
+    it("ne peut écrire ni dans les tables d'auth ni supprimer le référentiel", async () => {
       expect(
         (await failure(scraper, `insert into "user" (email, name) values ('s@example.test', 's')`))
           .code,
       ).toBe("42501");
-      expect((await failure(scraper, "delete from product")).code).toBe("42501");
+      expect((await failure(scraper, "delete from category")).code).toBe("42501");
     });
 
     it("lit le catalogue et écrit les offres", async () => {
