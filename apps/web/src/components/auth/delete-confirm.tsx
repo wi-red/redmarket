@@ -25,7 +25,7 @@ export function DeleteConfirm() {
 
   if (token === undefined) return null;
   if (!token || tokenUsed) return <Alert kind="error">{MESSAGES.invalidToken}</Alert>;
-  if (me.isPending) return <p className="text-sm text-zinc-400">Chargement…</p>;
+  if (me.isPending) return <p className="text-sm text-muted">Chargement…</p>;
 
   const askPassword = me.isError || me.data.hasPassword;
 
@@ -46,7 +46,7 @@ export function DeleteConfirm() {
 
   return (
     <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-300">
+      <p className="text-sm text-ink">
         Cette action supprime définitivement votre compte et toutes vos données.
       </p>
       {askPassword ? (

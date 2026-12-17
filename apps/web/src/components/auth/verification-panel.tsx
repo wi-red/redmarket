@@ -41,7 +41,7 @@ export function VerificationPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-300">
+      <p className="text-sm text-ink">
         Vérifiez votre boîte mail et ouvrez le lien de confirmation pour activer votre compte.
       </p>
       <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Compte supprimé" };
 export default function Page() {
   return (
     <AuthShell title="Compte supprimé">
-      <p className="text-sm text-zinc-300">
+      <p className="text-sm text-ink">
         Si le lien de confirmation était valide, votre compte et vos données ont été supprimés.
       </p>
       <Link href="/">Retour à l'accueil</Link>

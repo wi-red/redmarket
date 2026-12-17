@@ -24,14 +24,14 @@ export function AccountPanel() {
     router.refresh();
   }
 
-  if (isPending || !data) return <p className="text-sm text-zinc-400">Chargement…</p>;
+  if (isPending || !data) return <p className="text-sm text-muted">Chargement…</p>;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <Card className="flex flex-col gap-3">
         <CardTitle>Mon compte</CardTitle>
-        <p className="text-sm text-zinc-400">
-          Connecté avec <span className="text-zinc-200">{data.user.email}</span>
+        <p className="text-sm text-muted">
+          Connecté avec <span className="text-ink">{data.user.email}</span>
         </p>
         <Button variant="secondary" onClick={signOut}>
           Se déconnecter
@@ -49,7 +49,7 @@ export function AccountPanel() {
         <CardTitle>Mes données</CardTitle>
         <ExportButton />
       </Card>
-      <Card className="flex flex-col gap-4 border-red-900">
+      <Card className="flex flex-col gap-4 border-carmin">
         <CardTitle>Supprimer mon compte</CardTitle>
         <DeleteAccountForm />
       </Card>

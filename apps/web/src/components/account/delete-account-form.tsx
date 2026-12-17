@@ -36,7 +36,7 @@ export function DeleteAccountForm() {
 
   return (
     <SecureForm onSubmit={onSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-muted">
         La suppression efface votre compte et toutes vos données. Elle doit être confirmée par
         email.
       </p>

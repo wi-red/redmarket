@@ -4,24 +4,25 @@ import { SearchForm } from "@/components/ui/search-form";
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-10">
-      <section className="flex flex-col items-center gap-5 py-6 text-center">
-        <h1 className="text-3xl font-bold text-zinc-50">Comparateur de prix de composants PC</h1>
-        <p className="max-w-xl text-zinc-400">
-          Les meilleurs prix chez les marchands français, avec l'historique sur 30 jours.
+    <div className="flex flex-col gap-12">
+      <section className="flex max-w-3xl flex-col gap-5 pt-4">
+        <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight font-stretch-condensed sm:text-6xl">
+          Comparez le prix des composants PC avant d'acheter
+        </h1>
+        <p className="max-w-[60ch] text-lg text-muted">
+          Cartes graphiques, processeurs, SSD et plus : le meilleur prix chez les marchands
+          français, l'historique sur 30 jours et les bons plans du moment.
         </p>
-        <div className="w-full max-w-2xl">
-          <SearchForm size="large" />
-        </div>
+        <SearchForm size="large" />
       </section>
-      <section aria-labelledby="categories" className="flex flex-col gap-3">
-        <h2 id="categories" className="text-lg font-semibold text-zinc-50">
+      <section aria-labelledby="categories" className="flex flex-col gap-4">
+        <h2 id="categories" className="font-display text-2xl font-extrabold tracking-tight">
           Catégories
         </h2>
         <CategoryGroups />
       </section>
-      <section aria-labelledby="bons-plans" className="flex flex-col gap-3">
-        <h2 id="bons-plans" className="text-lg font-semibold text-zinc-50">
+      <section aria-labelledby="bons-plans" className="flex flex-col gap-4">
+        <h2 id="bons-plans" className="font-display text-2xl font-extrabold tracking-tight">
           Derniers bons plans
         </h2>
         <DealsList />

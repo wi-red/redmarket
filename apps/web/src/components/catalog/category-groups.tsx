@@ -1,43 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
 import { searchHref } from "@/lib/catalog";
 import { useCategories } from "@/lib/use-categories";
 
 export function CategoryGroups() {
   const categories = useCategories();
-  if (categories.isPending) return <p className="text-sm text-zinc-400">Chargement…</p>;
+  if (categories.isPending) return <p className="text-sm text-muted">Chargement…</p>;
   if (categories.isError) {
-    return (
-      <p className="text-sm text-zinc-400">Les catégories sont momentanément indisponibles.</p>
-    );
+    return <p className="text-sm text-muted">Les catégories sont momentanément indisponibles.</p>;
   }
   const bySlug = new Map(categories.data.items.map((c) => [c.slug, c]));
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
       {categories.data.groups.map((group) => (
-        <section
-          key={group.slug}
-          aria-labelledby={`g-${group.slug}`}
-          className="flex flex-col gap-2"
-        >
-          <h3 id={`g-${group.slug}`} className="text-sm font-semibold text-zinc-300">
+        <section key={group.slug} aria-labelledby={`g-${group.slug}`}>
+          <h3 id={`g-${group.slug}`} className="border-b-2 border-ink pb-1 font-display font-bold">
             {group.name}
           </h3>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul>
             {group.categories.map((slug) => {
               const category = bySlug.get(slug);
               if (!category) return null;
               return (
-                <li key={slug}>
-                  <Link href={searchHref({ categorie: slug })} className="block no-underline">
-                    <Card className="p-4 hover:border-zinc-600">
-                      <p className="font-semibold text-zinc-50">{category.name}</p>
-                      <p className="text-sm text-zinc-400">
-                        {category.productCount} produit{category.productCount > 1 ? "s" : ""}
-                      </p>
-                    </Card>
+                <li key={slug} className="border-b border-line">
+                  <Link
+                    href={searchHref({ categorie: slug })}
+                    className="flex min-h-11 items-center justify-between gap-3 text-ink no-underline hover:underline"
+                  >
+                    <span>{category.name}</span>
+                    <span className="text-sm text-muted tnum">
+                      {category.productCount}
+                      <span className="sr-only"> produits</span>
+                    </span>
                   </Link>
                 </li>
               );

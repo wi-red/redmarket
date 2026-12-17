@@ -34,7 +34,7 @@ export function ExportButton() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-muted">
         Téléchargez toutes les données de votre compte au format JSON.
       </p>
       <StatusAlert status={status} />

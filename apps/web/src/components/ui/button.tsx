@@ -5,10 +5,10 @@ import { cn } from "@/lib/cn";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const variants = {
-  primary: "bg-red-600 text-white hover:bg-red-500",
-  secondary: "bg-zinc-800 text-zinc-100 hover:bg-zinc-700",
-  danger: "bg-red-950 text-red-200 border border-red-800 hover:bg-red-900",
-  ghost: "text-zinc-300 hover:bg-zinc-800",
+  primary: "bg-carmin text-on-carmin hover:brightness-110",
+  secondary: "border border-line-strong bg-paper text-ink hover:bg-ground",
+  danger: "border border-carmin bg-paper text-carmin-text hover:bg-ground",
+  ghost: "text-ink hover:bg-paper",
 } as const;
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants };
@@ -26,7 +26,7 @@ export function Button({
       type={type}
       disabled={disabled || (type === "submit" && !hydrated)}
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-11 items-center justify-center gap-2 rounded-xs px-4 text-sm font-semibold no-underline transition-colors hover:no-underline disabled:pointer-events-none disabled:opacity-50 sm:h-10",
         variants[variant],
         className,
       )}

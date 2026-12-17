@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Recherche" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-400">Chargement…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted">Chargement…</p>}>
       <SearchView />
     </Suspense>
   );

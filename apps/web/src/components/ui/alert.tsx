@@ -8,13 +8,17 @@ export function Alert({ kind, children }: { kind: "error" | "success"; children:
     <div
       role={kind === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
-        kind === "error"
-          ? "border-red-800 bg-red-950/60 text-red-200"
-          : "border-emerald-800 bg-emerald-950/60 text-emerald-200",
+        "flex items-start gap-2 rounded-xs border px-3 py-2 text-sm text-ink",
+        kind === "error" ? "border-carmin bg-paper" : "border-good bg-good-bg",
       )}
     >
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          kind === "error" ? "text-carmin-text" : "text-good",
+        )}
+        aria-hidden="true"
+      />
       <div>{children}</div>
     </div>
   );

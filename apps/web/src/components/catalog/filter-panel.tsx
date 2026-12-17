@@ -33,25 +33,26 @@ function ChoiceFilter({
   };
   if (filter.options.length === 0) return null;
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1 text-sm font-medium text-zinc-200">{filter.label}</legend>
+    <fieldset className="flex min-w-0 flex-col gap-0.5">
+      <legend className="mb-1 font-display text-base font-bold text-ink">{filter.label}</legend>
       {visible.map((option) => (
-        <label key={option.value} className="flex items-center gap-2 text-sm text-zinc-300">
+        <label key={option.value} className="flex min-h-9 items-center gap-2.5 text-ink">
           <input
             type="checkbox"
+            className="size-[18px] shrink-0 accent-carmin"
             checked={selected.has(option.value)}
             disabled={option.count === 0 && !selected.has(option.value)}
             onChange={(e) => toggle(option.value, e.target.checked)}
           />
           <span>
-            {option.label} <span className="text-zinc-500">({option.count})</span>
+            {option.label} <span className="text-muted">({option.count})</span>
           </span>
         </label>
       ))}
       {collapsible ? (
         <button
           type="button"
-          className="w-fit text-left text-sm text-red-400 underline"
+          className="w-fit py-1 text-left text-sm font-semibold text-carmin-text underline"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Voir moins" : `Voir plus (${filter.options.length - COLLAPSED_OPTIONS})`}
@@ -83,7 +84,7 @@ function RangeInput({
   };
   return (
     <div className="flex flex-1 flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-zinc-400">
+      <label htmlFor={id} className="text-xs text-muted">
         {label}
       </label>
       <Input
@@ -118,8 +119,8 @@ function RangeFilter({
     onChange(next);
   };
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1 text-sm font-medium text-zinc-200">
+    <fieldset className="flex min-w-0 flex-col gap-0.5">
+      <legend className="mb-1 font-display text-base font-bold text-ink">
         {filter.label} ({filter.unit})
       </legend>
       <div className="flex gap-2">
@@ -154,42 +155,39 @@ export function FilterPanel({
   const clean = (next: Filters) =>
     onChange(Object.fromEntries(Object.entries(next).filter(([, v]) => v.length > 0)));
   return (
-    <div className="flex flex-col gap-5">
-      {category.filters.map((filter) => {
-        if (filter.kind === "choice") {
-          return (
-            <ChoiceFilter key={filter.key} filter={filter} filters={filters} onChange={clean} />
-          );
-        }
-        if (filter.kind === "range") {
-          return (
+    <div className="flex flex-col gap-4">
+      {category.filters.map((filter) => (
+        <div key={filter.key} className="border-t border-line pt-3">
+          {filter.kind === "choice" ? (
+            <ChoiceFilter filter={filter} filters={filters} onChange={clean} />
+          ) : filter.kind === "range" ? (
             <RangeFilter
               key={`${filter.key}-${filters[filter.paramMin]?.[0] ?? ""}-${filters[filter.paramMax]?.[0] ?? ""}`}
               filter={filter}
               filters={filters}
               onChange={clean}
             />
-          );
-        }
-        return (
-          <label key={filter.key} className="flex items-center gap-2 text-sm text-zinc-300">
-            <input
-              type="checkbox"
-              checked={filters[filter.param] !== undefined}
-              disabled={filter.count === 0 && filters[filter.param] === undefined}
-              onChange={(e) => {
-                const next = { ...filters };
-                if (e.target.checked) next[filter.param] = ["true"];
-                else delete next[filter.param];
-                clean(next);
-              }}
-            />
-            <span>
-              {filter.label} <span className="text-zinc-500">({filter.count})</span>
-            </span>
-          </label>
-        );
-      })}
+          ) : (
+            <label className="flex min-h-9 items-center gap-2.5 text-ink">
+              <input
+                type="checkbox"
+                className="size-[18px] shrink-0 accent-carmin"
+                checked={filters[filter.param] !== undefined}
+                disabled={filter.count === 0 && filters[filter.param] === undefined}
+                onChange={(e) => {
+                  const next = { ...filters };
+                  if (e.target.checked) next[filter.param] = ["true"];
+                  else delete next[filter.param];
+                  clean(next);
+                }}
+              />
+              <span>
+                {filter.label} <span className="text-muted">({filter.count})</span>
+              </span>
+            </label>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

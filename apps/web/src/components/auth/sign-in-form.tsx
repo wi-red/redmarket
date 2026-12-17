@@ -49,7 +49,7 @@ export function SignInForm() {
       <Button type="submit" disabled={pending}>
         Se connecter
       </Button>
-      <div className="flex justify-between text-sm text-zinc-400">
+      <div className="flex justify-between text-sm text-muted">
         <Link href="/mot-de-passe-oublie">Mot de passe oublié</Link>
         <Link href="/inscription">Créer un compte</Link>
       </div>

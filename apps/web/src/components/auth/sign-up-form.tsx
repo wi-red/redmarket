@@ -60,8 +60,8 @@ export function SignUpForm() {
         minLength={12}
         maxLength={128}
       />
-      <label className="flex items-start gap-2 text-sm text-zinc-300">
-        <input type="checkbox" name="accept" className="mt-1" />
+      <label className="flex items-start gap-2 text-sm text-ink">
+        <input type="checkbox" name="accept" className="mt-1 size-5 accent-carmin" />
         <span>
           J'ai lu la <Link href="/confidentialite">politique de confidentialité</Link> et les{" "}
           <Link href="/mentions-legales">mentions légales</Link>.
@@ -71,7 +71,7 @@ export function SignUpForm() {
       <Button type="submit" disabled={pending}>
         Créer mon compte
       </Button>
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-muted">
         Déjà inscrit ? <Link href="/connexion">Se connecter</Link>
       </p>
     </SecureForm>

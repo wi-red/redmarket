@@ -5,7 +5,7 @@ export function SecureForm({ children, ...props }: FormHTMLAttributes<HTMLFormEl
     <form {...props} method="post" noValidate>
       {children}
       <noscript>
-        <p role="alert" className="text-sm text-amber-300">
+        <p role="alert" className="text-sm text-ink">
           JavaScript est nécessaire pour envoyer ce formulaire.
         </p>
       </noscript>
