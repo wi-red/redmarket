@@ -98,7 +98,7 @@ Sources et règles : docs/sources.md. Livraison en deux lots ; le lot 1 doit êt
 | # | Tâche | Qui | Statut |
 |---|---|---|---|
 | S1 | Pagination (E1.10) | scraping | Fait |
-| S2 | Toutes les catégories et sous-catégories : collecte et specs | scraping | À faire |
+| S2 | Toutes les catégories et sous-catégories : collecte et specs | scraping | En cours |
 | S3 | Filtres par catégorie dans l'API | back | À faire |
 | S4 | Filtres dans le front | front | À faire |
 | S5 | Refonte de l'interface avec le skill frontend-design, en restant sur Next.js (App Router, stack actuelle, pas d'autre framework) | front | À faire |
