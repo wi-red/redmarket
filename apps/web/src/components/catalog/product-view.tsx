@@ -9,9 +9,10 @@ import {
   productDetailSchema,
   relativeDate,
   SLUG_PATTERN,
-  specEntries,
+  specLines,
 } from "@/lib/catalog";
 import { useApiQuery } from "@/lib/use-api-query";
+import { useCategories } from "@/lib/use-categories";
 import { ConditionBadge } from "./condition-badge";
 import { ExternalLink } from "./external-link";
 import { PriceBadge } from "./price-badge";
@@ -29,6 +30,7 @@ function NotFoundCard() {
 
 export function ProductView({ slug }: { slug: string }) {
   const valid = SLUG_PATTERN.test(slug) && slug.length <= 200;
+  const categories = useCategories();
   const product = useApiQuery(
     valid ? `/api/products/${encodeURIComponent(slug)}` : null,
     productDetailSchema,
@@ -49,7 +51,10 @@ export function ProductView({ slug }: { slug: string }) {
   }
 
   const data = product.data;
-  const specs = specEntries(data.category.slug, data.specs);
+  const specs = specLines(
+    categories.data?.items.find((c) => c.slug === data.category.slug),
+    data.specs,
+  );
   const offers = data.offers;
   const merchants = Object.fromEntries(data.offers.map((o) => [o.merchant.slug, o.merchant.name]));
 

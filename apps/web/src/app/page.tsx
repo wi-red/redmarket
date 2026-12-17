@@ -1,8 +1,6 @@
-import Link from "next/link";
+import { CategoryGroups } from "@/components/catalog/category-groups";
 import { DealsList } from "@/components/catalog/deals-list";
-import { Card } from "@/components/ui/card";
 import { SearchForm } from "@/components/ui/search-form";
-import { CATEGORIES } from "@/lib/catalog";
 
 export default function Page() {
   return (
@@ -20,18 +18,7 @@ export default function Page() {
         <h2 id="categories" className="text-lg font-semibold text-zinc-50">
           Catégories
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          {CATEGORIES.map((category) => (
-            <li key={category.slug}>
-              <Link href={`/recherche?categorie=${category.slug}`} className="block no-underline">
-                <Card className="p-4 hover:border-zinc-600">
-                  <p className="font-semibold text-zinc-50">{category.name}</p>
-                  <p className="text-sm text-zinc-400">{category.description}</p>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <CategoryGroups />
       </section>
       <section aria-labelledby="bons-plans" className="flex flex-col gap-3">
         <h2 id="bons-plans" className="text-lg font-semibold text-zinc-50">

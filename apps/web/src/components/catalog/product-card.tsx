@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { formatPrice, type ProductSummary, specEntries } from "@/lib/catalog";
+import { type CategoryView, formatPrice, type ProductSummary, specLines } from "@/lib/catalog";
 import { PriceBadge } from "./price-badge";
 
-export function ProductCard({ product }: { product: ProductSummary }) {
-  const specs = specEntries(product.category.slug, product.specs);
+export function ProductCard({
+  product,
+  category,
+}: {
+  product: ProductSummary;
+  category: CategoryView | undefined;
+}) {
+  const specs = specLines(category, product.specs).slice(0, 4);
   return (
     <Card className="flex w-full flex-col gap-3 p-4">
       <p className="text-xs uppercase tracking-wide text-zinc-500">{product.category.name}</p>

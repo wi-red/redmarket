@@ -1,180 +1,180 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
+  activeChips,
   apiQuery,
-  CATEGORIES,
+  type CategoriesData,
   formatPrice,
   productListSchema,
   readSearchState,
-  type SearchParamsState,
+  type SearchState,
+  type SortKey,
   searchHref,
 } from "@/lib/catalog";
 import { useApiQuery } from "@/lib/use-api-query";
+import { useCategories } from "@/lib/use-categories";
 import { ConditionBadge } from "./condition-badge";
 import { ExternalLink } from "./external-link";
+import { FilterPanel } from "./filter-panel";
 import { ProductCard } from "./product-card";
 
-const MEMORY = ["8", "12", "16", "24"];
-const SOCKETS = ["AM4", "AM5", "LGA1700", "LGA1851"];
-const CAPACITIES = ["500", "1000", "2000", "4000"];
+const SORTS: { value: SortKey; label: string }[] = [
+  { value: "pertinence", label: "Pertinence" },
+  { value: "prix-croissant", label: "Prix croissant" },
+  { value: "prix-decroissant", label: "Prix décroissant" },
+];
 
-function FilterField({
-  id,
-  label,
-  children,
-}: {
-  id: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-zinc-200">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function Filters({
+function CategoryList({
+  data,
   state,
   go,
 }: {
-  state: SearchParamsState;
-  go: (patch: Partial<SearchParamsState>) => void;
+  data: CategoriesData;
+  state: SearchState;
+  go: (patch: Partial<SearchState>) => void;
 }) {
-  const [chip, setChip] = useState(state.puce);
-  const commitChip = () => {
-    if (chip.trim() !== state.puce) go({ puce: chip.trim() });
-  };
+  const bySlug = new Map(data.items.map((c) => [c.slug, c]));
   return (
-    <aside aria-label="Filtres" className="flex flex-col gap-4">
-      <FilterField id="f-categorie" label="Catégorie">
-        <Select
-          id="f-categorie"
-          value={state.categorie}
-          onChange={(e) =>
-            go({
-              categorie: e.target.value,
-              puce: "",
-              memoire: "",
-              socket: "",
-              capacite: "",
-              interface: "",
-            })
-          }
-        >
-          <option value="">Toutes</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
-      {state.categorie === "gpu" ? (
-        <>
-          <FilterField id="f-puce" label="Puce (ex. RTX 5070)">
-            <Input
-              id="f-puce"
-              value={chip}
-              maxLength={40}
-              onChange={(e) => setChip(e.target.value)}
-              onBlur={commitChip}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitChip();
-              }}
-            />
-          </FilterField>
-          <FilterField id="f-memoire" label="Mémoire minimale">
-            <Select
-              id="f-memoire"
-              value={state.memoire}
-              onChange={(e) => go({ memoire: e.target.value })}
-            >
-              <option value="">Peu importe</option>
-              {MEMORY.map((gb) => (
-                <option key={gb} value={gb}>
-                  {gb} Go
-                </option>
-              ))}
-            </Select>
-          </FilterField>
-        </>
-      ) : null}
-      {state.categorie === "cpu" ? (
-        <FilterField id="f-socket" label="Socket">
-          <Select
-            id="f-socket"
-            value={state.socket}
-            onChange={(e) => go({ socket: e.target.value })}
-          >
-            <option value="">Tous</option>
-            {SOCKETS.map((socket) => (
-              <option key={socket} value={socket}>
-                {socket}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-      ) : null}
-      {state.categorie === "ssd" ? (
-        <>
-          <FilterField id="f-capacite" label="Capacité minimale">
-            <Select
-              id="f-capacite"
-              value={state.capacite}
-              onChange={(e) => go({ capacite: e.target.value })}
-            >
-              <option value="">Peu importe</option>
-              {CAPACITIES.map((gb) => (
-                <option key={gb} value={gb}>
-                  {Number(gb) >= 1000 ? `${Number(gb) / 1000} To` : `${gb} Go`}
-                </option>
-              ))}
-            </Select>
-          </FilterField>
-          <FilterField id="f-interface" label="Interface">
-            <Select
-              id="f-interface"
-              value={state.interface}
-              onChange={(e) => go({ interface: e.target.value })}
-            >
-              <option value="">Toutes</option>
-              <option value="nvme">NVMe</option>
-              <option value="sata">SATA</option>
-            </Select>
-          </FilterField>
-        </>
-      ) : null}
-    </aside>
+    <nav aria-label="Catégories" className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-current={state.categorie === "" ? "true" : undefined}
+        className={`w-fit text-left text-sm ${state.categorie === "" ? "font-semibold text-zinc-50" : "text-zinc-300"}`}
+        onClick={() => go({ categorie: "", filters: {} })}
+      >
+        Toutes les catégories
+      </button>
+      {data.groups.map((group) => (
+        <div key={group.slug} className="flex flex-col gap-1">
+          <p className="text-xs uppercase tracking-wide text-zinc-500">{group.name}</p>
+          {group.categories.map((slug) => {
+            const category = bySlug.get(slug);
+            if (!category) return null;
+            const current = state.categorie === slug;
+            return (
+              <button
+                key={slug}
+                type="button"
+                aria-current={current ? "true" : undefined}
+                className={`w-fit text-left text-sm ${current ? "font-semibold text-zinc-50" : "text-zinc-300"}`}
+                onClick={() => go({ categorie: slug, filters: {} })}
+              >
+                {category.name} <span className="text-zinc-500">({category.productCount})</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
   );
 }
 
 export function SearchView() {
   const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const state = readSearchState(params);
-  const results = useApiQuery(`/api/products?${apiQuery(state)}`, productListSchema);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const categories = useCategories();
+  const category = categories.data?.items.find((c) => c.slug === state.categorie);
+  const ready = state.categorie === "" || categories.data !== undefined;
+  const results = useApiQuery(
+    ready ? `/api/products?${apiQuery(state, category)}` : null,
+    productListSchema,
+  );
 
-  const go = (patch: Partial<SearchParamsState>) =>
+  const go = (patch: Partial<SearchState>) =>
     router.push(searchHref({ ...state, page: 1, ...patch }));
+  const chips = activeChips(category, state.filters);
 
   return (
-    <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
-      <Filters key={`${pathname}-${state.categorie}-${state.puce}`} state={state} go={go} />
+    <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
+      <div className="flex flex-col gap-4">
+        <Button
+          variant="secondary"
+          className="md:hidden"
+          aria-expanded={panelOpen}
+          aria-controls="panneau-filtres"
+          onClick={() => setPanelOpen(!panelOpen)}
+        >
+          {panelOpen ? "Masquer les filtres" : "Filtres et catégories"}
+          {chips.length > 0 ? ` (${chips.length})` : ""}
+        </Button>
+        <aside
+          id="panneau-filtres"
+          aria-label="Filtres"
+          className={`${panelOpen ? "flex" : "hidden"} flex-col gap-6 md:flex`}
+        >
+          {categories.data ? (
+            <CategoryList data={categories.data} state={state} go={go} />
+          ) : categories.isError ? (
+            <p className="text-sm text-zinc-400">Filtres indisponibles.</p>
+          ) : (
+            <p className="text-sm text-zinc-400">Chargement des filtres…</p>
+          )}
+          {category ? (
+            <FilterPanel
+              key={category.slug}
+              category={category}
+              filters={state.filters}
+              onChange={(filters) => go({ filters })}
+            />
+          ) : null}
+        </aside>
+      </div>
       <section aria-live="polite" className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold text-zinc-50">
-          {state.q ? `Résultats pour « ${state.q} »` : "Tous les produits"}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold text-zinc-50">
+            {state.q ? `Résultats pour « ${state.q} »` : (category?.name ?? "Tous les produits")}
+          </h1>
+          <div className="flex items-center gap-2 text-sm">
+            <label htmlFor="tri" className="text-zinc-400">
+              Trier par
+            </label>
+            <Select
+              id="tri"
+              className="w-auto"
+              value={state.tri}
+              onChange={(e) => go({ tri: e.target.value as SortKey })}
+            >
+              {SORTS.map((sort) => (
+                <option key={sort.value} value={sort.value}>
+                  {sort.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        {chips.length > 0 ? (
+          <ul aria-label="Filtres actifs" className="flex flex-wrap items-center gap-2">
+            {chips.map((chip) => (
+              <li key={chip.id}>
+                <button
+                  type="button"
+                  aria-label={`Retirer le filtre ${chip.label}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-zinc-600 bg-zinc-800 px-3 py-1 text-xs text-zinc-100 hover:bg-zinc-700"
+                  onClick={() => go({ filters: chip.remove })}
+                >
+                  {chip.label} <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                className="text-sm text-red-400 underline"
+                onClick={() => go({ filters: {} })}
+              >
+                Tout effacer
+              </button>
+            </li>
+          </ul>
+        ) : null}
         {results.isPending ? <p className="text-sm text-zinc-400">Chargement…</p> : null}
         {results.isError ? (
           <p className="text-sm text-zinc-400">La recherche est momentanément indisponible.</p>
@@ -193,7 +193,12 @@ export function SearchView() {
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {results.data.items.map((product) => (
                   <li key={product.slug} className="flex">
-                    <ProductCard product={product} />
+                    <ProductCard
+                      product={product}
+                      category={categories.data?.items.find(
+                        (c) => c.slug === product.category.slug,
+                      )}
+                    />
                   </li>
                 ))}
               </ul>
