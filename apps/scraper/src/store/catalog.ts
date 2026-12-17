@@ -9,13 +9,15 @@ import {
   product,
   productIdentifier,
 } from "@redmarket/db";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { CategorySlug, Offer } from "../extract/types.ts";
-import { brandFromTitle, type Specs, slugify } from "../normalize/specs.ts";
-
-export type MatchMethod = "ean" | "mpn";
-
-export type Resolution = { productId: string; method: MatchMethod } | null;
+import {
+  brandFromTitle,
+  displayModel,
+  normalizeBrand,
+  type Specs,
+  slugify,
+} from "../normalize/specs.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Executor = Database | Tx;
@@ -114,7 +116,13 @@ async function mergeProductSpecs(db: Executor, productId: string, specs: Specs) 
     .where(eq(product.id, productId));
 }
 
-export type ResolveInput = {
+export type MatchMethod = "ean" | "mpn" | "sku";
+
+export type EnsureInput = {
+  offerId: string;
+  merchantSlug: string;
+  sku: string;
+  currentProductId: string | null;
   category: CategorySlug;
   categoryId: number;
   title: string;
@@ -124,54 +132,103 @@ export type ResolveInput = {
   specs: Specs;
 };
 
-export async function resolveProduct(db: Database, input: ResolveInput): Promise<Resolution> {
-  const brand = (input.brand ?? brandFromTitle(input.title)).slice(0, 100);
-  const hasMpn = Boolean(input.mpn) && brand !== "Inconnu";
-  if (!input.ean && !hasMpn) return null;
-  return db.transaction(async (tx) => {
-    let productId: string | null = null;
-    let method: MatchMethod | null = null;
+export type EnsureResult = {
+  productId: string;
+  method: MatchMethod;
+  created: boolean;
+  merged: boolean;
+};
+
+async function addIdentifiers(db: Executor, productId: string, ean?: string, mpn?: string) {
+  const rows: { productId: string; type: "ean" | "mpn"; value: string }[] = [];
+  if (ean) rows.push({ productId, type: "ean", value: ean });
+  if (mpn) rows.push({ productId, type: "mpn", value: mpn });
+  if (rows.length > 0) await db.insert(productIdentifier).values(rows).onConflictDoNothing();
+}
+
+export async function ensureProduct(db: Database, input: EnsureInput): Promise<EnsureResult> {
+  const brand = normalizeBrand(input.brand ?? brandFromTitle(input.title)).slice(0, 100);
+  const mpn = input.mpn && brand !== "Inconnu" ? input.mpn : undefined;
+  const result = await db.transaction(async (tx): Promise<EnsureResult> => {
+    let target: string | null = null;
+    let method: MatchMethod = "sku";
     if (input.ean) {
-      productId = await findByEan(tx, input.ean);
-      if (productId) method = "ean";
+      target = await findByEan(tx, input.ean);
+      if (target) method = "ean";
     }
-    if (!productId && input.mpn && hasMpn) {
-      productId = await findByMpn(tx, input.mpn, brand);
-      if (productId) method = "mpn";
+    if (!target && mpn) {
+      target = await findByMpn(tx, mpn, brand);
+      if (target) method = "mpn";
     }
-    if (productId && method) {
+    let productId: string;
+    let created = false;
+    let merged = false;
+    if (target) {
+      productId = target;
+      merged = input.currentProductId !== null && input.currentProductId !== target;
+      await mergeProductSpecs(tx, target, input.specs);
+      await addIdentifiers(tx, target, input.ean, mpn);
+    } else if (input.currentProductId) {
+      productId = input.currentProductId;
+      method = input.ean ? "ean" : mpn ? "mpn" : "sku";
       await mergeProductSpecs(tx, productId, input.specs);
-      return { productId, method };
+      await addIdentifiers(tx, productId, input.ean, mpn);
+    } else {
+      const model = displayModel(input.title, brand);
+      const slug = `${slugify(`${brand} ${model}`).slice(0, 140)}-${slugify(`${input.merchantSlug}-${input.sku}`).slice(0, 50)}`;
+      const [row] = await tx
+        .insert(product)
+        .values({ categoryId: input.categoryId, brand, model, slug, specs: input.specs })
+        .onConflictDoNothing()
+        .returning({ id: product.id });
+      let id = row?.id;
+      if (id) created = true;
+      else
+        id = (await tx.select({ id: product.id }).from(product).where(eq(product.slug, slug)))[0]
+          ?.id;
+      if (!id) throw new Error("création du produit impossible");
+      productId = id;
+      method = input.ean ? "ean" : mpn ? "mpn" : "sku";
+      await addIdentifiers(tx, productId, input.ean, mpn);
     }
-    const createdBy: MatchMethod = input.ean ? "ean" : "mpn";
-    const slug = `${slugify(`${brand} ${input.title}`).slice(0, 150)}-${slugify(input.ean ?? input.mpn ?? "")}`;
-    const [created] = await tx
-      .insert(product)
-      .values({
-        categoryId: input.categoryId,
-        brand,
-        model: input.title.slice(0, 200),
-        slug,
-        specs: input.specs,
-      })
-      .onConflictDoNothing()
-      .returning({ id: product.id });
-    let id = created?.id;
-    if (!id) {
-      const [existing] = await tx
-        .select({ id: product.id })
-        .from(product)
-        .where(eq(product.slug, slug));
-      id = existing?.id;
+    await tx
+      .update(offer)
+      .set({ productId, matchStatus: "matched", matchMethod: method, matchConfidence: 1 })
+      .where(eq(offer.id, input.offerId));
+    if (merged && input.currentProductId) {
+      const [left] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(offer)
+        .where(eq(offer.productId, input.currentProductId));
+      if (left?.n === 0) await tx.delete(product).where(eq(product.id, input.currentProductId));
     }
-    if (!id) return null;
-    const identifiers: { productId: string; type: "ean" | "mpn"; value: string }[] = [];
-    if (input.ean) identifiers.push({ productId: id, type: "ean", value: input.ean });
-    if (input.mpn && hasMpn) identifiers.push({ productId: id, type: "mpn", value: input.mpn });
-    if (identifiers.length > 0)
-      await tx.insert(productIdentifier).values(identifiers).onConflictDoNothing();
-    return { productId: id, method: createdBy };
+    return { productId, method, created, merged };
   });
+  if (input.currentProductId === null || result.merged || result.method !== "sku") {
+    await bumpStat(db, result.method);
+  }
+  return result;
+}
+
+export async function productsWithoutIdentifiers(db: Database, productIds: string[]) {
+  if (productIds.length === 0) return new Set<string>();
+  const rows = await db
+    .select({ id: product.id })
+    .from(product)
+    .where(
+      and(
+        inArray(product.id, productIds),
+        sql`not exists (select 1 from ${productIdentifier} where ${productIdentifier.productId} = ${product.id})`,
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+export async function noteUnmatched(db: Database, offerId: string, reason: string) {
+  await db
+    .insert(matchReview)
+    .values({ offerId, reason: reason.slice(0, 500), candidates: [] })
+    .onConflictDoNothing();
 }
 
 export type StoredOffer = {
@@ -282,31 +339,6 @@ export async function upsertOffers(
     }
     return stored;
   });
-}
-
-export async function linkOffer(
-  db: Database,
-  offerId: string,
-  resolution: { productId: string; method: MatchMethod },
-) {
-  await db
-    .update(offer)
-    .set({
-      productId: resolution.productId,
-      matchStatus: "matched",
-      matchMethod: resolution.method,
-      matchConfidence: 1,
-    })
-    .where(and(eq(offer.id, offerId), isNull(offer.productId)));
-  await bumpStat(db, resolution.method);
-}
-
-export async function noteUnmatched(db: Database, offerId: string, reason: string) {
-  await db
-    .insert(matchReview)
-    .values({ offerId, reason: reason.slice(0, 500), candidates: [] })
-    .onConflictDoNothing();
-  await bumpStat(db, "unmatched");
 }
 
 export async function reviewedOfferIds(db: Database, offerIds: string[]) {

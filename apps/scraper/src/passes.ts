@@ -23,6 +23,7 @@ export async function passMerchant(db: Database, slug: string): Promise<Merchant
       inserted: 0,
       invalid: 0,
       matched: 0,
+      created: 0,
       detailPages: 0,
     };
   }

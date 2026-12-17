@@ -8,12 +8,11 @@ import { crossKey } from "../normalize/cross.ts";
 import { extractSpecs } from "../normalize/specs.ts";
 import {
   categoryIds,
-  linkOffer,
+  ensureProduct,
   loadMerchant,
   noteUnmatched,
-  type Resolution,
+  productsWithoutIdentifiers,
   recomputeStats,
-  resolveProduct,
   reviewedOfferIds,
   setMerchantStatus,
   titlesOfOtherMerchants,
@@ -43,10 +42,11 @@ export type MerchantSummary = {
   inserted: number;
   invalid: number;
   matched: number;
+  created: number;
   detailPages: number;
 };
 
-type Seen = { category: CategorySlug; offer: Offer; offerId: string };
+type Seen = { category: CategorySlug; offer: Offer; offerId: string; productId: string | null };
 
 export function validateCandidate(adapter: MerchantAdapter, candidate: Candidate): Offer | null {
   const parsed = rawOfferSchema.safeParse(candidate);
@@ -69,6 +69,7 @@ export async function runMerchant(
     inserted: 0,
     invalid: 0,
     matched: 0,
+    created: 0,
     detailPages: 0,
   };
   const row = await loadMerchant(db, adapter.slug);
@@ -92,7 +93,6 @@ export async function runMerchant(
 
   const affected: string[] = [];
   const seen: Seen[] = [];
-  const unresolved: Seen[] = [];
   let anyList = false;
   let lastError: string | undefined;
 
@@ -127,35 +127,42 @@ export async function runMerchant(
     const categoryId = categories.get(list.category);
     for (const entry of stored) {
       const offer = offers.get(entry.sku) as Offer;
-      if (entry.isNew) summary.inserted += 1;
       if (entry.productId) {
         if (entry.priceChanged) affected.push(entry.productId);
+        seen.push({
+          category: list.category,
+          offer,
+          offerId: entry.id,
+          productId: entry.productId,
+        });
         continue;
       }
-      const item: Seen = { category: list.category, offer, offerId: entry.id };
-      seen.push(item);
-      let resolution: Resolution = null;
-      if (categoryId && (offer.ean || offer.mpn)) {
-        resolution = await resolveProduct(db, {
-          category: list.category,
-          categoryId,
-          title: offer.title,
-          brand: offer.brand,
-          ean: offer.ean,
-          mpn: offer.mpn,
-          specs: extractSpecs(list.category, offer.title, offer.subtitle),
-        });
-      }
-      if (resolution) {
-        await linkOffer(db, entry.id, resolution);
-        affected.push(resolution.productId);
-        summary.matched += 1;
-      } else {
-        unresolved.push(item);
-      }
+      if (!categoryId) continue;
+      const result = await ensureProduct(db, {
+        offerId: entry.id,
+        merchantSlug: adapter.slug,
+        sku: offer.sku,
+        currentProductId: null,
+        category: list.category,
+        categoryId,
+        title: offer.title,
+        brand: offer.brand,
+        ean: offer.ean,
+        mpn: offer.mpn,
+        specs: extractSpecs(list.category, offer.title, offer.subtitle),
+      });
+      affected.push(result.productId);
+      if (result.created) summary.created += 1;
+      if (result.method !== "sku") summary.matched += 1;
+      seen.push({ category: list.category, offer, offerId: entry.id, productId: result.productId });
     }
   }
 
+  const solo = await productsWithoutIdentifiers(
+    db,
+    seen.flatMap((item) => (item.productId ? [item.productId] : [])),
+  );
+  const unresolved = seen.filter((item) => item.productId && solo.has(item.productId));
   const reviewed = await reviewedOfferIds(
     db,
     unresolved.map((item) => item.offerId),
@@ -188,21 +195,21 @@ export async function runMerchant(
       summary.detailPages += 1;
       const identifiers = adapter.parseDetail(result.text);
       const categoryId = categories.get(item.category);
-      const resolution =
-        categoryId && (identifiers.ean || identifiers.mpn)
-          ? await resolveProduct(db, {
-              category: item.category,
-              categoryId,
-              title: item.offer.title,
-              brand: identifiers.brand ?? item.offer.brand,
-              ean: identifiers.ean,
-              mpn: identifiers.mpn,
-              specs: extractSpecs(item.category, item.offer.title, item.offer.subtitle),
-            })
-          : null;
-      if (resolution) {
-        await linkOffer(db, item.offerId, resolution);
-        affected.push(resolution.productId);
+      if (categoryId && (identifiers.ean || identifiers.mpn)) {
+        const result = await ensureProduct(db, {
+          offerId: item.offerId,
+          merchantSlug: adapter.slug,
+          sku: item.offer.sku,
+          currentProductId: item.productId,
+          category: item.category,
+          categoryId,
+          title: item.offer.title,
+          brand: identifiers.brand ?? item.offer.brand,
+          ean: identifiers.ean,
+          mpn: identifiers.mpn,
+          specs: extractSpecs(item.category, item.offer.title, item.offer.subtitle),
+        });
+        affected.push(result.productId);
         summary.matched += 1;
       } else {
         await noteUnmatched(db, item.offerId, "aucun identifiant exploitable sur la fiche");

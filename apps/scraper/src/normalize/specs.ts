@@ -32,7 +32,7 @@ const upper = (value: string) => value.replace(/\s+/g, " ").trim();
 
 function gpuSpecs(text: string): Specs {
   const out: Specs = {};
-  const nvidia = /\b(RTX|GTX)\s*(PRO\s*)?(\d{3,4})(?:\s*(Ti\s*SUPER|Ti|SUPER))?\b/i.exec(text);
+  const nvidia = /\b(RTX|GTX|GT)\s*(PRO\s*)?(\d{3,4})(?:\s*(Ti\s*SUPER|Ti|SUPER))?\b/i.exec(text);
   const amd = /\bRX\s*(\d{3,4})(?:\s*(XTX|XT|GRE))?\b/i.exec(text);
   const intel = /\bArc\s*([AB]\d{3})\b/i.exec(text);
   if (nvidia) {
@@ -104,7 +104,7 @@ const extractors: Record<CategorySlug, (text: string) => Specs> = {
 };
 
 export function extractSpecs(category: CategorySlug, ...texts: (string | undefined)[]): Specs {
-  const text = texts.filter(Boolean).join(" ; ");
+  const text = texts.filter(Boolean).join(" ; ").replace(/[®™©]/g, " ");
   const raw = extractors[category](text);
   const parsed = specsSchemas[category].safeParse(raw);
   if (parsed.success) return parsed.data as Specs;
@@ -135,4 +135,95 @@ export function slugify(input: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+const KNOWN_BRANDS = [
+  "ASUS",
+  "MSI",
+  "AMD",
+  "NVIDIA",
+  "Intel",
+  "Gigabyte",
+  "ASRock",
+  "Sapphire",
+  "PNY",
+  "Palit",
+  "Gainward",
+  "Zotac",
+  "XFX",
+  "PowerColor",
+  "Samsung",
+  "Kingston",
+  "Crucial",
+  "Corsair",
+  "Western Digital",
+  "Seagate",
+  "Lexar",
+  "SanDisk",
+  "Patriot",
+  "Kioxia",
+  "Verbatim",
+  "LDLC",
+  "Noctua",
+  "Sabrent",
+  "Intenso",
+  "TeamGroup",
+  "ADATA",
+  "Micron",
+  "Toshiba",
+  "Inno3D",
+];
+
+const BRAND_CANON = new Map(KNOWN_BRANDS.map((brand) => [brand.toLowerCase(), brand]));
+
+export function normalizeBrand(brand: string): string {
+  const trimmed = brand.trim();
+  return BRAND_CANON.get(trimmed.toLowerCase()) ?? trimmed;
+}
+
+export function displayModel(title: string, brand: string): string {
+  let model = title.trim();
+  if (brand !== "Inconnu") {
+    const lower = brand.toLowerCase();
+    for (let i = 0; i < 3; i++) {
+      const rest = model.slice(lower.length);
+      if (!model.toLowerCase().startsWith(lower) || /^[\p{L}\p{N}]/u.test(rest)) break;
+      model = rest.replace(/^[\s,:;-]+/, "");
+    }
+  }
+  return (model || title.trim()).slice(0, 200);
+}
+
+const STORAGE_BRANDS = new Set([
+  "samsung",
+  "kingston",
+  "crucial",
+  "sandisk",
+  "lexar",
+  "kioxia",
+  "patriot",
+  "verbatim",
+  "intenso",
+  "teamgroup",
+  "sabrent",
+  "adata",
+  "micron",
+  "ldlc",
+  "wd",
+  "corsair",
+]);
+
+export function classifyTitle(title: string): CategorySlug | null {
+  if (extractSpecs("gpu", title).chipModel) return "gpu";
+  if (extractSpecs("cpu", title).model) return "cpu";
+  const capacity = extractSpecs("ssd", title).capacityGb;
+  if (
+    !capacity ||
+    /rpm|barracuda|ironwolf|skyhawk|exos|ultrastar|\bhdd\b|disque dur|3[.,]5/i.test(title)
+  ) {
+    return null;
+  }
+  if (/ssd|nvme|m\.?2|sata|pcie/i.test(title)) return "ssd";
+  const brand = brandFromTitle(title).toLowerCase();
+  return STORAGE_BRANDS.has(brand) || /^(wd|western)/.test(brand) ? "ssd" : null;
 }

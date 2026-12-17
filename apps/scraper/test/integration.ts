@@ -9,3 +9,9 @@ export function testUrl(variable: string): string | undefined {
   url.pathname = "/redmarket_test";
   return url.toString();
 }
+
+export function randomEan(): string {
+  const digits = Array.from({ length: 12 }, () => Math.floor(Math.random() * 10));
+  const sum = digits.reduce((total, digit, index) => total + digit * (index % 2 === 0 ? 1 : 3), 0);
+  return `${digits.join("")}${(10 - (sum % 10)) % 10}`;
+}
